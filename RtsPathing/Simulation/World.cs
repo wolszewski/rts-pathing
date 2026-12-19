@@ -51,6 +51,13 @@ public sealed class World
         }
 
         _unitCollisions.ResolveAll();
+
+        // Shoving can push a unit into a wall; walls win.
+        for (int i = 0; i < _units.Length; i++)
+        {
+            _obstacleCollisions.PushOut(_units[i]);
+            _unitIndex.Refresh(i);
+        }
         TickCount++;
     }
 
