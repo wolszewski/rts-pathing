@@ -35,7 +35,6 @@ public static class GameConfig
     public const int GridCellSize = 50;              // size of each grid cell in world units
     public const int GridWidth = 200;                // grid width in cells (200 * 50 = 10,000 world units)
     public const int GridHeight = 200;               // grid height in cells (200 * 50 = 10,000 world units)
-    public const float PathfindingUpdateInterval = 0.5f; // seconds between path recalculations for groups
     
     // Formation config
     public const float FormationSpacing = 20f;      // space between units in formation
@@ -45,10 +44,11 @@ public static class GameConfig
     public const float PushDistanceThreshold = 0.5f;  // minimum distance pushed to trigger recovery (lowered from 3f)
     public const float ReturnToRestSpeed = 80f;       // speed when returning to rest position (slower than MaxSpeed)
     
-    // Collision push strength
-    public const float MovingUnitPushRatio = 1f;   // How much moving unit pushes (0.75 = 75% to stationary, 25% pushback)
-                                                       // Higher = moving unit pushes harder (closer to 1.0)
-                                                       // Lower = more balanced (closer to 0.5)
+    // Collision push strength: when a moving unit overlaps a standing one, the share of the overlap
+    // the standing unit is pushed out by; the moving unit takes the rest.
+    // 1 (current): the standing unit takes it all, so moving units plough through without slowing down.
+    // 0.75: the moving unit is pushed back by a quarter and slows in crowds. 0.5: both give way equally.
+    public const float MovingUnitPushRatio = 1f;
     
     // World bounds (derived from grid)
     public static float WorldMinX => -GridWidth * GridCellSize * 0.5f;  // -5000
