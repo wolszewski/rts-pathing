@@ -18,8 +18,11 @@ public class AStarPathfinder : IPathfinder
     /// </summary>
     private const int ObstacleThickness = 1;
 
-    /// <summary>How far (in cells) a blocked start or goal may be moved to a walkable cell.</summary>
-    private const int BlockedEndpointSearchRadius = 1;
+    /// <summary>
+    /// How far (in cells) a blocked start or goal may be moved to a walkable cell. Must reach past
+    /// <see cref="ObstacleThickness"/>, or a goal right on a wall could never be resolved.
+    /// </summary>
+    private const int BlockedEndpointSearchRadius = ObstacleThickness + 2;
 
     private static readonly (int Dx, int Dy)[] NeighborOffsets =
     [

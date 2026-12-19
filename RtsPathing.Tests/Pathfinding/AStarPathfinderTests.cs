@@ -83,10 +83,29 @@ public class AStarPathfinderTests
     }
 
     [Fact]
+    public void GoalOnAnObstacleLine_StillFindsPathAroundWallsInBetween()
+    {
+        // Obstacles are blocked as 3-cell-wide bands, so a goal right on a wall sits in the
+        // middle of a band: its direct neighbours are blocked too.
+        _pathfinder.UpdateObstacles(
+        [
+            new Segment(new Vector2(0, -400), new Vector2(0, 400)),   // wall between start and goal
+            new Segment(new Vector2(275, -200), new Vector2(275, 200)), // wall the goal is on
+        ]);
+        var start = new Vector2(-300, 0);
+        var goal = new Vector2(275, 0);
+
+        var path = _pathfinder.FindPath(start, goal)!;
+
+        Assert.True(path.Count > 2, "Expected a detour around the wall, not the direct fallback");
+        Assert.Equal(goal, path[^1]);
+    }
+
+    [Fact]
     public void StartDeepInsideBlockedArea_ReturnsDirectPath()
     {
-        _grid.MarkRectangleAsBlocked(new Vector2(-300, -300), new Vector2(-100, -100));
-        var start = new Vector2(-200, -200);
+        _grid.MarkRectangleAsBlocked(new Vector2(-450, -450), new Vector2(-50, -50)); // cells 1..9
+        var start = new Vector2(-225, -225);                                            // cell 5
         var goal = new Vector2(300, 300);
 
         Assert.Equal([start, goal], _pathfinder.FindPath(start, goal));
