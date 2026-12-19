@@ -1,0 +1,154 @@
+using RtsPathing.Geometry;
+using RtsPathing.Pathfinding;
+
+namespace RtsPathing.Tests.Pathfinding;
+
+public class AStarPathfinderTests
+{
+    private readonly PathfindingGrid _grid = TestHelpers.SmallGrid(); // -500..500, 50-unit cells
+    private readonly AStarPathfinder _pathfinder;
+
+    public AStarPathfinderTests()
+    {
+        _pathfinder = new AStarPathfinder(_grid);
+    }
+
+    [Fact]
+    public void OpenGrid_ReturnsStraightTwoPointPath()
+    {
+        var start = new Vector2(-400, -400);
+        var goal = new Vector2(400, 300);
+
+        var path = _pathfinder.FindPath(start, goal);
+
+        Assert.Equal([start, goal], path);
+    }
+
+    [Fact]
+    public void SameCell_ReturnsSinglePoint()
+    {
+        var path = _pathfinder.FindPath(new Vector2(10, 10), new Vector2(20, 20));
+        Assert.Equal([new Vector2(10, 10)], path);
+    }
+
+    [Fact]
+    public void WallInTheWay_PathGoesAroundIt()
+    {
+        // Vertical wall at x=0 from y=-400 to y=400; the gap is at the top and bottom edges.
+        _pathfinder.UpdateObstacles([new Segment(new Vector2(0, -400), new Vector2(0, 400))]);
+        var start = new Vector2(-300, 0);
+        var goal = new Vector2(300, 0);
+
+        var path = _pathfinder.FindPath(start, goal)!;
+
+        Assert.True(path.Count > 2, "Path should have intermediate waypoints");
+        Assert.Equal(start, path[0]);
+        Assert.Equal(goal, path[^1]);
+        AssertSegmentsAvoidBlockedCells(path);
+    }
+
+    [Fact]
+    public void GoalFullyEnclosed_ReturnsDirectFallbackPath()
+    {
+        // Box around the goal with no gap.
+        _pathfinder.UpdateObstacles(
+        [
+            new Segment(new Vector2(150, 150), new Vector2(400, 150)),
+            new Segment(new Vector2(400, 150), new Vector2(400, 400)),
+            new Segment(new Vector2(400, 400), new Vector2(150, 400)),
+            new Segment(new Vector2(150, 400), new Vector2(150, 150)),
+        ]);
+        var start = new Vector2(-300, -300);
+        var goal = new Vector2(275, 275);
+
+        Assert.Equal([start, goal], _pathfinder.FindPath(start, goal));
+    }
+
+    [Fact]
+    public void GoalOnBlockedCell_WithWalkableNeighbour_StillFindsRealPath()
+    {
+        // A wall forces a detour, and the goal cell itself is blocked: the search snaps
+        // the goal to a neighbour instead of falling back to a direct path.
+        _pathfinder.UpdateObstacles([new Segment(new Vector2(0, -400), new Vector2(0, 400))]);
+        var goalCell = new GridCell(16, 10);
+        _grid.SetWalkable(goalCell, false);
+        var start = new Vector2(-300, 0);
+        var goal = _grid.GridToWorld(goalCell);
+
+        var path = _pathfinder.FindPath(start, goal)!;
+
+        Assert.True(path.Count > 2, "Expected a detour, not the direct fallback");
+        Assert.Equal(start, path[0]);
+        Assert.Equal(goal, path[^1]); // endpoints are always the requested positions
+    }
+
+    [Fact]
+    public void StartDeepInsideBlockedArea_ReturnsDirectPath()
+    {
+        _grid.MarkRectangleAsBlocked(new Vector2(-300, -300), new Vector2(-100, -100));
+        var start = new Vector2(-200, -200);
+        var goal = new Vector2(300, 300);
+
+        Assert.Equal([start, goal], _pathfinder.FindPath(start, goal));
+    }
+
+    [Fact]
+    public void UpdateObstacles_ClearsPreviousObstacles()
+    {
+        var wall = new Segment(new Vector2(0, -400), new Vector2(0, 400));
+        _pathfinder.UpdateObstacles([wall]);
+        _pathfinder.UpdateObstacles([]);
+
+        var path = _pathfinder.FindPath(new Vector2(-300, 0), new Vector2(300, 0));
+
+        Assert.Equal(2, path!.Count);
+    }
+
+    private void AssertSegmentsAvoidBlockedCells(List<Vector2> path)
+    {
+        var smoother = new PathSmoother(_grid);
+        // Inner waypoints are cell centres, so every leg between them must have line of sight.
+        for (int i = 1; i < path.Count - 2; i++)
+            Assert.True(smoother.HasLineOfSight(path[i], path[i + 1]), $"Leg {i} crosses a blocked cell");
+    }
+}
+
+public class PathSmootherTests
+{
+    private readonly PathfindingGrid _grid = TestHelpers.SmallGrid();
+
+    [Fact]
+    public void Smooth_RemovesCollinearWaypoints_OnOpenGrid()
+    {
+        var smoother = new PathSmoother(_grid);
+        var path = Enumerable.Range(0, 6).Select(i => new Vector2(-250 + i * 50, 0)).ToList();
+
+        var smoothed = smoother.Smooth(path);
+
+        Assert.Equal([path[0], path[^1]], smoothed);
+    }
+
+    [Fact]
+    public void Smooth_KeepsCornerAroundObstacle()
+    {
+        _grid.SetWalkable(_grid.WorldToGrid(new Vector2(25, 25)), false);
+        var smoother = new PathSmoother(_grid);
+        var path = new List<Vector2> { new(-75, 25), new(-25, 75), new(25, 75), new(75, 75), new(75, 25) };
+
+        var smoothed = smoother.Smooth(path);
+
+        Assert.Equal(path[0], smoothed[0]);
+        Assert.Equal(path[^1], smoothed[^1]);
+        Assert.True(smoothed.Count >= 3, "A corner waypoint must remain");
+    }
+
+    [Fact]
+    public void HasLineOfSight_FalseThroughBlockedCell()
+    {
+        _grid.SetWalkable(new GridCell(10, 10), false);
+        var smoother = new PathSmoother(_grid);
+
+        Assert.False(smoother.HasLineOfSight(new Vector2(-100, 25), new Vector2(100, 25)));
+        Assert.True(smoother.HasLineOfSight(new Vector2(-100, 125), new Vector2(100, 125)));
+    }
+}

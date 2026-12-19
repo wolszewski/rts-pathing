@@ -3,184 +3,92 @@ using System.Numerics;
 namespace RtsPathing.Pathfinding;
 
 /// <summary>
-/// Grid representation for pathfinding.
+/// Grid representation for pathfinding, centred on the world origin.
 /// Converts world coordinates to grid cells and tracks walkability.
 /// </summary>
 public class PathfindingGrid
 {
-    private readonly bool[,] _walkable; // true = walkable, false = blocked
-    private readonly int _width;
-    private readonly int _height;
-    private readonly int _cellSize;
-    
-    public int Width => _width;
-    public int Height => _height;
-    public int CellSize => _cellSize;
-    
+    private readonly bool[,] _walkable;
+    private readonly Vector2 _worldMin;
+
     public PathfindingGrid(int width, int height, int cellSize)
     {
-        _width = width;
-        _height = height;
-        _cellSize = cellSize;
+        Width = width;
+        Height = height;
+        CellSize = cellSize;
+        _worldMin = new Vector2(-width * cellSize * 0.5f, -height * cellSize * 0.5f);
         _walkable = new bool[width, height];
-        
-        // Initialize all cells as walkable
-        for (int x = 0; x < width; x++)
-        {
-            for (int y = 0; y < height; y++)
-            {
-                _walkable[x, y] = true;
-            }
-        }
+        ClearAllBlocked();
     }
-    
-    /// <summary>
-    /// Convert world position to grid coordinates.
-    /// </summary>
-    public (int x, int y) WorldToGrid(Vector2 worldPos)
+
+    public int Width { get; }
+    public int Height { get; }
+    public int CellSize { get; }
+
+    public GridCell WorldToGrid(Vector2 worldPos) => new(
+        (int)((worldPos.X - _worldMin.X) / CellSize),
+        (int)((worldPos.Y - _worldMin.Y) / CellSize));
+
+    /// <summary>World position of the centre of the cell.</summary>
+    public Vector2 GridToWorld(GridCell cell) => new(
+        _worldMin.X + (cell.X + 0.5f) * CellSize,
+        _worldMin.Y + (cell.Y + 0.5f) * CellSize);
+
+    public bool IsInBounds(GridCell cell) => cell.X >= 0 && cell.X < Width && cell.Y >= 0 && cell.Y < Height;
+
+    /// <summary>False for blocked cells and for cells outside the grid.</summary>
+    public bool IsWalkable(GridCell cell) => IsInBounds(cell) && _walkable[cell.X, cell.Y];
+
+    /// <summary>Sets a cell's walkability. Cells outside the grid are ignored.</summary>
+    public void SetWalkable(GridCell cell, bool walkable)
     {
-        float worldMinX = -_width * _cellSize * 0.5f;
-        float worldMinY = -_height * _cellSize * 0.5f;
-        
-        int gridX = (int)((worldPos.X - worldMinX) / _cellSize);
-        int gridY = (int)((worldPos.Y - worldMinY) / _cellSize);
-        
-        return (gridX, gridY);
+        if (IsInBounds(cell))
+            _walkable[cell.X, cell.Y] = walkable;
     }
-    
+
     /// <summary>
-    /// Convert grid coordinates to world position (center of cell).
-    /// </summary>
-    public Vector2 GridToWorld(int gridX, int gridY)
-    {
-        float worldMinX = -_width * _cellSize * 0.5f;
-        float worldMinY = -_height * _cellSize * 0.5f;
-        
-        float worldX = worldMinX + (gridX + 0.5f) * _cellSize;
-        float worldY = worldMinY + (gridY + 0.5f) * _cellSize;
-        
-        return new Vector2(worldX, worldY);
-    }
-    
-    /// <summary>
-    /// Check if grid coordinates are within bounds.
-    /// </summary>
-    public bool IsInBounds(int x, int y)
-    {
-        return x >= 0 && x < _width && y >= 0 && y < _height;
-    }
-    
-    /// <summary>
-    /// Check if a cell is walkable.
-    /// </summary>
-    public bool IsWalkable(int x, int y)
-    {
-        if (!IsInBounds(x, y)) return false;
-        return _walkable[x, y];
-    }
-    
-    /// <summary>
-    /// Set a cell's walkability.
-    /// </summary>
-    public void SetWalkable(int x, int y, bool walkable)
-    {
-        if (IsInBounds(x, y))
-        {
-            _walkable[x, y] = walkable;
-        }
-    }
-    
-    /// <summary>
-    /// Mark all cells intersecting a line segment as unwalkable.
-    /// Uses Bresenham's line algorithm.
+    /// Blocks every cell the segment crosses, plus <paramref name="thickness"/> cells around each one.
     /// </summary>
     public void MarkLineAsBlocked(Vector2 start, Vector2 end, int thickness = 1)
     {
-        var (x0, y0) = WorldToGrid(start);
-        var (x1, y1) = WorldToGrid(end);
-        
-        // Bresenham's line algorithm
-        int dx = Math.Abs(x1 - x0);
-        int dy = Math.Abs(y1 - y0);
-        int sx = x0 < x1 ? 1 : -1;
-        int sy = y0 < y1 ? 1 : -1;
-        int err = dx - dy;
-        
-        while (true)
-        {
-            // Mark cell and surrounding cells based on thickness
-            for (int tx = -thickness; tx <= thickness; tx++)
-            {
-                for (int ty = -thickness; ty <= thickness; ty++)
-                {
-                    SetWalkable(x0 + tx, y0 + ty, false);
-                }
-            }
-            
-            if (x0 == x1 && y0 == y1) break;
-            
-            int e2 = 2 * err;
-            if (e2 > -dy)
-            {
-                err -= dy;
-                x0 += sx;
-            }
-            if (e2 < dx)
-            {
-                err += dx;
-                y0 += sy;
-            }
-        }
+        foreach (var cell in GridLine.Cells(WorldToGrid(start), WorldToGrid(end)))
+            BlockSquare(cell, thickness);
     }
-    
-    /// <summary>
-    /// Mark all cells inside a circle as unwalkable.
-    /// </summary>
+
     public void MarkCircleAsBlocked(Vector2 center, float radius)
     {
-        var (cx, cy) = WorldToGrid(center);
-        int gridRadius = (int)Math.Ceiling(radius / _cellSize);
-        
-        for (int dx = -gridRadius; dx <= gridRadius; dx++)
+        var c = WorldToGrid(center);
+        int r = (int)Math.Ceiling(radius / CellSize);
+
+        for (int dx = -r; dx <= r; dx++)
+        for (int dy = -r; dy <= r; dy++)
         {
-            for (int dy = -gridRadius; dy <= gridRadius; dy++)
-            {
-                if (dx * dx + dy * dy <= gridRadius * gridRadius)
-                {
-                    SetWalkable(cx + dx, cy + dy, false);
-                }
-            }
+            if (dx * dx + dy * dy <= r * r)
+                SetWalkable(c.Offset(dx, dy), false);
         }
     }
-    
-    /// <summary>
-    /// Mark all cells inside a rectangle as unwalkable.
-    /// </summary>
+
     public void MarkRectangleAsBlocked(Vector2 min, Vector2 max)
     {
-        var (minX, minY) = WorldToGrid(min);
-        var (maxX, maxY) = WorldToGrid(max);
-        
-        for (int x = minX; x <= maxX; x++)
-        {
-            for (int y = minY; y <= maxY; y++)
-            {
-                SetWalkable(x, y, false);
-            }
-        }
+        var lo = WorldToGrid(min);
+        var hi = WorldToGrid(max);
+
+        for (int x = lo.X; x <= hi.X; x++)
+        for (int y = lo.Y; y <= hi.Y; y++)
+            SetWalkable(new GridCell(x, y), false);
     }
-    
-    /// <summary>
-    /// Clear all blocked cells (make entire grid walkable).
-    /// </summary>
+
     public void ClearAllBlocked()
     {
-        for (int x = 0; x < _width; x++)
-        {
-            for (int y = 0; y < _height; y++)
-            {
-                _walkable[x, y] = true;
-            }
-        }
+        for (int x = 0; x < Width; x++)
+        for (int y = 0; y < Height; y++)
+            _walkable[x, y] = true;
+    }
+
+    private void BlockSquare(GridCell center, int halfSize)
+    {
+        for (int dx = -halfSize; dx <= halfSize; dx++)
+        for (int dy = -halfSize; dy <= halfSize; dy++)
+            SetWalkable(center.Offset(dx, dy), false);
     }
 }

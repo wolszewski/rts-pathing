@@ -1,4 +1,5 @@
 using System.Numerics;
+using RtsPathing.Geometry;
 
 namespace RtsPathing.Pathfinding;
 
@@ -9,14 +10,14 @@ namespace RtsPathing.Pathfinding;
 public interface IPathfinder
 {
     /// <summary>
-    /// Find a path from start to goal position.
-    /// Returns null if no path exists.
+    /// Finds a path from start to goal. The first and last waypoints are exactly
+    /// <paramref name="start"/> and <paramref name="goal"/>.
+    /// Implementations may return a direct two-point path when no real path exists.
     /// </summary>
     List<Vector2>? FindPath(Vector2 start, Vector2 goal);
-    
+
     /// <summary>
-    /// Update the pathfinding grid with obstacle changes.
-    /// Called when obstacles are added/removed.
+    /// Rebuilds the walkability data from the given obstacles.
     /// </summary>
-    void UpdateObstacles(IEnumerable<(Vector2 A, Vector2 B)> obstacles);
+    void UpdateObstacles(IEnumerable<Segment> obstacles);
 }

@@ -1,3 +1,7 @@
+using RtsPathing.Geometry;
+
+namespace RtsPathing;
+
 public static class GameConfig
 {
     public const int ScreenW = 1280;
@@ -8,7 +12,7 @@ public static class GameConfig
     // Movement & rotation config
     public const float MaxSpeed = 120f;         // units per second
     public const float RotationSpeed = 15f;     // radians per second
-    public const float SharpTurnAngleDeg = 15f; // degrees tolerance from 180° - unit stops to rotate if turn > (180 - this value)
+    public const float SharpTurnAngleDeg = 15f; // degrees tolerance from 180Â° - unit stops to rotate if turn > (180 - this value)
     public const float ArriveDist = 4f;         // distance at which unit considers target reached
     
     // Stuck detection config
@@ -48,4 +52,5 @@ public static class GameConfig
     public static float WorldMaxX => GridWidth * GridCellSize * 0.5f;   // 5000
     public static float WorldMinY => -GridHeight * GridCellSize * 0.5f; // -5000
     public static float WorldMaxY => GridHeight * GridCellSize * 0.5f;  // 5000
+    public static WorldRect WorldBounds => new(WorldMinX, WorldMinY, WorldMaxX, WorldMaxY);
 }

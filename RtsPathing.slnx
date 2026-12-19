@@ -1,3 +1,4 @@
 <Solution>
   <Project Path="RtsPathing/RtsPathing.csproj" />
+  <Project Path="RtsPathing.Tests/RtsPathing.Tests.csproj" />
 </Solution>
