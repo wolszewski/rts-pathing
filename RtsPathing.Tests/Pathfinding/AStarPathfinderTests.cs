@@ -48,20 +48,30 @@ public class AStarPathfinderTests
     }
 
     [Fact]
-    public void GoalFullyEnclosed_ReturnsDirectFallbackPath()
+    public void GoalUnreachable_PathLeadsAroundWallsToClosestReachablePoint()
     {
-        // Box around the goal with no gap.
         _pathfinder.UpdateObstacles(
         [
+            // Closed box around the goal.
             new Segment(new Vector2(150, 150), new Vector2(400, 150)),
             new Segment(new Vector2(400, 150), new Vector2(400, 400)),
             new Segment(new Vector2(400, 400), new Vector2(150, 400)),
             new Segment(new Vector2(150, 400), new Vector2(150, 150)),
+            // Wall between the start and the box, open at the top.
+            new Segment(new Vector2(0, -500), new Vector2(0, 100)),
         ]);
         var start = new Vector2(-300, -300);
         var goal = new Vector2(275, 275);
 
-        Assert.Equal([start, goal], _pathfinder.FindPath(start, goal));
+        var path = _pathfinder.FindPath(start, goal)!;
+
+        Assert.True(path.Count > 2, "Expected a route around the wall, not the direct fallback");
+        Assert.Equal(start, path[0]);
+        Assert.Equal(goal, path[^1]);
+        Assert.True(Vector2.Distance(path[^2], goal) < 250f, $"Route should end next to the box, ended at {path[^2]}");
+        var smoother = new PathSmoother(_grid);
+        for (int i = 0; i < path.Count - 2; i++)
+            Assert.True(smoother.HasLineOfSight(path[i], path[i + 1]), $"Leg {i} crosses a wall");
     }
 
     [Fact]

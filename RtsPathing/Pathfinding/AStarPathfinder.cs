@@ -5,8 +5,8 @@ namespace RtsPathing.Pathfinding;
 
 /// <summary>
 /// 8-directional A* on a <see cref="PathfindingGrid"/>, followed by line-of-sight smoothing.
-/// When no path can be found it returns a direct two-point path and leaves
-/// local avoidance to deal with it.
+/// When the goal can't be reached, the path leads to the closest reachable cell and then
+/// to the goal, so units get as near as the walls allow.
 /// </summary>
 public class AStarPathfinder : IPathfinder
 {
@@ -53,12 +53,24 @@ public class AStarPathfinder : IPathfinder
         if (startCell == goalCell)
             return DirectPath(start, goal);
 
-        if (!TryGetWalkableNear(startCell, out startCell) || !TryGetWalkableNear(goalCell, out goalCell))
+        if (!TryGetWalkableNear(startCell, out startCell))
             return DirectPath(start, goal);
 
-        return Search(startCell, goalCell)
-            ? BuildWorldPath(goalCell, start, goal)
-            : DirectPath(start, goal);
+        // A goal deep inside a wall can't be snapped; searching towards it still finds the closest approach.
+        if (TryGetWalkableNear(goalCell, out var walkableGoal))
+            goalCell = walkableGoal;
+
+        var reached = Search(startCell, goalCell);
+        if (reached == startCell)
+            return DirectPath(start, goal);
+
+        var path = TraceWorldPath(reached);
+        path[0] = start;
+        if (reached == goalCell)
+            path[^1] = goal;
+        else
+            path.Add(goal);
+        return path;
     }
 
     public void UpdateObstacles(IEnumerable<Segment> obstacles)
@@ -70,8 +82,11 @@ public class AStarPathfinder : IPathfinder
 
     private static List<Vector2> DirectPath(Vector2 start, Vector2 goal) => [start, goal];
 
-    /// <summary>Runs A*; on success <see cref="_cameFrom"/> holds the route back from the goal.</summary>
-    private bool Search(GridCell start, GridCell goal)
+    /// <summary>
+    /// Runs A*. Returns the goal if it was reached, otherwise the expanded cell closest to it.
+    /// Either way <see cref="_cameFrom"/> holds the route back from the returned cell.
+    /// </summary>
+    private GridCell Search(GridCell start, GridCell goal)
     {
         _open.Clear();
         _costFromStart.Clear();
@@ -80,6 +95,8 @@ public class AStarPathfinder : IPathfinder
 
         _costFromStart[start] = 0;
         _open.Enqueue(start, start.DistanceTo(goal));
+        var closest = start;
+        float closestDistance = start.DistanceTo(goal);
 
         while (_open.TryDequeue(out var current, out _))
         {
@@ -87,12 +104,19 @@ public class AStarPathfinder : IPathfinder
                 continue; // stale queue entry, already expanded with a lower cost
 
             if (current == goal)
-                return true;
+                return goal;
+
+            float distance = current.DistanceTo(goal);
+            if (distance < closestDistance)
+            {
+                closest = current;
+                closestDistance = distance;
+            }
 
             ExpandNeighbors(current, goal);
         }
 
-        return false;
+        return closest;
     }
 
     private void ExpandNeighbors(GridCell current, GridCell goal)
@@ -116,18 +140,15 @@ public class AStarPathfinder : IPathfinder
         }
     }
 
-    /// <summary>Traces the route back from the goal, converts it to world space and smooths it.</summary>
-    private List<Vector2> BuildWorldPath(GridCell goalCell, Vector2 worldStart, Vector2 worldGoal)
+    /// <summary>Traces the route from the start to <paramref name="end"/> as smoothed cell centres.</summary>
+    private List<Vector2> TraceWorldPath(GridCell end)
     {
-        var cells = new List<GridCell> { goalCell };
-        for (var cell = goalCell; _cameFrom.TryGetValue(cell, out var previous); cell = previous)
+        var cells = new List<GridCell> { end };
+        for (var cell = end; _cameFrom.TryGetValue(cell, out var previous); cell = previous)
             cells.Add(previous);
         cells.Reverse();
 
-        var path = _smoother.Smooth(cells.Select(_grid.GridToWorld).ToList());
-        path[0] = worldStart;
-        path[^1] = worldGoal;
-        return path;
+        return _smoother.Smooth(cells.Select(_grid.GridToWorld).ToList());
     }
 
     /// <summary>

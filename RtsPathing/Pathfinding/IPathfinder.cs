@@ -12,7 +12,8 @@ public interface IPathfinder
     /// <summary>
     /// Finds a path from start to goal. The first and last waypoints are exactly
     /// <paramref name="start"/> and <paramref name="goal"/>.
-    /// Implementations may return a direct two-point path when no real path exists.
+    /// If the goal can't be reached, the path should end with the closest reachable point
+    /// followed by the goal.
     /// </summary>
     List<Vector2>? FindPath(Vector2 start, Vector2 goal);
 
