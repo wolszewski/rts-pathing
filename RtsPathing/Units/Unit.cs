@@ -80,9 +80,7 @@ public sealed class Unit
         IsGroupLeader = false;
         StuckTimer = 0f;
         LastDistToTarget = Vector2.Distance(Pos, target);
-        WasPushed = false;
-        TotalPushDistance = 0f;
-        PushRecoveryTimer = 0f;
+        ClearPushState();
         FollowPath(null);
     }
 
@@ -120,8 +118,11 @@ public sealed class Unit
     public void RegisterPush(float distance)
     {
         TotalPushDistance += distance;
-        if (TotalPushDistance > GameConfig.PushDistanceThreshold)
-            WasPushed = true;
+        if (WasPushed || TotalPushDistance <= GameConfig.PushDistanceThreshold)
+            return;
+
+        WasPushed = true;
+        PushRecoveryTimer = 0f;
     }
 
     /// <summary>A unit that already arrived was shoved by a group mate: go back to its formation slot.</summary>
@@ -137,17 +138,14 @@ public sealed class Unit
         HasTarget = true;
         StuckTimer = 0f;
         LastDistToTarget = distToTarget;
-        WasPushed = false;
-        TotalPushDistance = 0f;
+        ClearPushState();
     }
 
     /// <summary>Push recovery reached the rest position.</summary>
     public void FinishPushRecovery()
     {
-        WasPushed = false;
         Vel = Vector2.Zero;
-        TotalPushDistance = 0f;
-        PushRecoveryTimer = 0f;
+        ClearPushState();
     }
 
     /// <summary>Push recovery took too long: accept the current position as the new rest position.</summary>
@@ -155,6 +153,13 @@ public sealed class Unit
     {
         FinishPushRecovery();
         RestPosition = Pos;
+    }
+
+    private void ClearPushState()
+    {
+        WasPushed = false;
+        TotalPushDistance = 0f;
+        PushRecoveryTimer = 0f;
     }
 
     /// <summary>Turns towards <paramref name="targetAngle"/> by at most <paramref name="maxStep"/> radians.</summary>

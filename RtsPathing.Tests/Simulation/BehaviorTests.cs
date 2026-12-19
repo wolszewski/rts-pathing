@@ -170,6 +170,27 @@ public class PushRecoveryTests
     }
 
     [Fact]
+    public void NewPushAfterInterruptedRecovery_GetsFullRecoveryTime()
+    {
+        var unit = new Unit(Vector2.Zero, 5);
+        unit.AssignMoveOrder(Vector2.Zero, groupId: 1);
+        unit.CompleteMove();
+
+        // Pushed by another group, recovering for a while...
+        unit.RegisterPush(1f);
+        unit.PushRecoveryTimer = 2.5f;
+        // ...then shoved by a group mate, so it walks back to its slot instead.
+        unit.Pos = new Vector2(20, 0);
+        unit.ResumeMoveIfDisplaced();
+        unit.CompleteMove();
+
+        unit.RegisterPush(1f);
+
+        Assert.True(unit.IsRecoveringFromPush);
+        Assert.Equal(0f, unit.PushRecoveryTimer);
+    }
+
+    [Fact]
     public void SmallPush_BelowThreshold_DoesNotTriggerRecovery()
     {
         var unit = new Unit(Vector2.Zero, 5);
