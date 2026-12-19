@@ -153,6 +153,49 @@ public class MapBuilderTests
         Assert.All(map.UnitSpawns, p => Assert.True(GameConfig.WorldBounds.Contains(p), $"{name}: spawn {p} outside world"));
     }
 
+    [Theory]
+    [MemberData(nameof(Maps))]
+    public void Spawns_KeepClearOfWalls(string name, Func<GameMap> build)
+    {
+        var map = build();
+
+        foreach (var spawn in map.UnitSpawns)
+        foreach (var obstacle in map.Obstacles)
+        {
+            float distance = Vector2.Distance(spawn, obstacle.ClosestPointTo(spawn));
+            Assert.True(distance >= MapBuilder.SpawnClearance, $"{name}: spawn {spawn} is {distance:0.0} from {obstacle}");
+        }
+    }
+
+    [Fact]
+    public void DefaultMap_NoSpawnsInsideBuildingsOrPillars()
+    {
+        var map = MapBuilder.BuildDefaultMap(unitCount: 500);
+        var buildings = new[] { new WorldRect(-200, -200, 200, 200), new WorldRect(-1800, -1500, -1200, -1300), new WorldRect(1450, 1200, 1700, 1500) };
+        var pillars = new[] { (Center: new Vector2(-1500, -700), Radius: 100f), (Center: new Vector2(0, -1000), Radius: 150f) };
+
+        Assert.All(map.UnitSpawns, p =>
+        {
+            Assert.DoesNotContain(buildings, b => b.Contains(p));
+            Assert.DoesNotContain(pillars, c => Vector2.Distance(c.Center, p) < c.Radius);
+        });
+    }
+
+    [Fact]
+    public void ObstacleBuilder_IsClear_DetectsInsideShapesAndNearLines()
+    {
+        var builder = new ObstacleBuilder()
+            .Rectangle(new Vector2(0, 0), new Vector2(100, 100))
+            .Circle(new Vector2(500, 0), 50, 12)
+            .VerticalLine(-300, -100, 100);
+
+        Assert.False(builder.IsClear(new Vector2(50, 50), clearance: 10));   // inside rectangle
+        Assert.False(builder.IsClear(new Vector2(500, 10), clearance: 10));  // inside circle
+        Assert.False(builder.IsClear(new Vector2(-295, 0), clearance: 10));  // next to the line
+        Assert.True(builder.IsClear(new Vector2(-250, 0), clearance: 10));
+        Assert.True(builder.IsClear(new Vector2(300, 300), clearance: 10));
+    }
+
     [Fact]
     public void SameSeed_SameMap()
     {

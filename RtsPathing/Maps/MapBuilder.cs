@@ -7,10 +7,15 @@ namespace RtsPathing.Maps;
 /// </summary>
 public static class MapBuilder
 {
+    /// <summary>Minimum distance between a spawn point and any wall (larger than the biggest unit).</summary>
+    public const float SpawnClearance = 20f;
+
+    private const int MaxSpawnAttemptsPerUnit = 1000;
+
     /// <summary>Rectangles, circles and corridors.</summary>
     public static GameMap BuildDefaultMap(int unitCount, int seed = 42)
     {
-        var obstacles = new ObstacleBuilder()
+        var builder = new ObstacleBuilder()
             .BoundaryWalls()
             // Large central block
             .Rectangle(new(-200, -200), new(200, 200))
@@ -39,23 +44,21 @@ public static class MapBuilder
             .Circle(new(-1500, 700), 100, 16)
             .Circle(new(1500, 700), 100, 16)
             .Circle(new(-1500, -700), 100, 16)
-            .Circle(new(1500, -700), 100, 16)
-            .Build();
+            .Circle(new(1500, -700), 100, 16);
 
-        return new GameMap(obstacles, RandomSpawns(unitCount, seed));
+        return BuildMap(builder, unitCount, seed);
     }
 
     /// <summary>Minimal obstacles, for testing basic pathfinding.</summary>
     public static GameMap BuildTestMap(int unitCount, int seed = 42)
     {
-        var obstacles = new ObstacleBuilder()
+        var builder = new ObstacleBuilder()
             .BoundaryWalls()
             .Rectangle(new(-300, -300), new(300, 300))
             .Circle(new(-1000, 0), 200, 20)
-            .Circle(new(1000, 0), 200, 20)
-            .Build();
+            .Circle(new(1000, 0), 200, 20);
 
-        return new GameMap(obstacles, RandomSpawns(unitCount, seed));
+        return BuildMap(builder, unitCount, seed);
     }
 
     /// <summary>Maze of walls with gaps.</summary>
@@ -86,7 +89,7 @@ public static class MapBuilder
             builder.VerticalLine(x, -2000, -200).VerticalLine(x, 200, 2000);
         }
 
-        return new GameMap(builder.Build(), RandomSpawns(unitCount, seed, -1800, 1800));
+        return BuildMap(builder, unitCount, seed, spawnRange: 1800);
     }
 
     /// <summary>Open map with scattered circles, good for testing formations.</summary>
@@ -103,15 +106,30 @@ public static class MapBuilder
             builder.Circle(new(x, y), radius, 16);
         }
 
-        return new GameMap(builder.Build(), RandomSpawns(unitCount, seed));
+        return BuildMap(builder, unitCount, seed);
     }
 
-    private static Vector2[] RandomSpawns(int count, int seed, int minRange = -2000, int maxRange = 2000)
+    private static GameMap BuildMap(ObstacleBuilder builder, int unitCount, int seed, int spawnRange = 2000) =>
+        new(builder.Build(), RandomSpawns(builder, unitCount, seed, spawnRange));
+
+    /// <summary>Random spawn points in [-range, range]², skipping any inside or too close to an obstacle.</summary>
+    private static Vector2[] RandomSpawns(ObstacleBuilder obstacles, int count, int seed, int range)
     {
         var rng = new Random(seed);
         var positions = new Vector2[count];
         for (int i = 0; i < count; i++)
-            positions[i] = new Vector2(rng.Next(minRange, maxRange + 1), rng.Next(minRange, maxRange + 1));
+            positions[i] = RandomClearPoint(obstacles, rng, range);
         return positions;
+    }
+
+    private static Vector2 RandomClearPoint(ObstacleBuilder obstacles, Random rng, int range)
+    {
+        for (int attempt = 0; attempt < MaxSpawnAttemptsPerUnit; attempt++)
+        {
+            var point = new Vector2(rng.Next(-range, range + 1), rng.Next(-range, range + 1));
+            if (obstacles.IsClear(point, SpawnClearance))
+                return point;
+        }
+        throw new InvalidOperationException("Could not find a free spawn point; the map is too crowded.");
     }
 }
