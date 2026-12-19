@@ -43,6 +43,39 @@ public class WorldIntegrationTests
     }
 
     [Fact]
+    public void GroupSentNextToABuilding_EveryUnitReachesItsSlot()
+    {
+        // Some formation slots around (1500, 1500) would fall inside the building at 1450..1700 x 1200..1500.
+        var group = SelectArea(new WorldRect(-2000, -2000, 0, 0));
+
+        _move.Execute(group, new Vector2(1500, 1500));
+        TestHelpers.RunFor(_world, 60f);
+
+        AssertEveryUnitAtItsSlot(group);
+    }
+
+    [Fact]
+    public void GroupSentIntoASolidBlock_EveryUnitReachesASlotOutsideIt()
+    {
+        var group = SelectArea(new WorldRect(-2000, -2000, 0, 0));
+
+        _move.Execute(group, new Vector2(0, 0)); // centre of the solid central block
+        TestHelpers.RunFor(_world, 60f);
+
+        AssertEveryUnitAtItsSlot(group);
+    }
+
+    private static void AssertEveryUnitAtItsSlot(List<Unit> group)
+    {
+        Assert.NotEmpty(group);
+        Assert.All(group, u =>
+        {
+            Assert.False(u.HasTarget, $"Unit at {u.Pos} is still moving");
+            Assert.True(Vector2.Distance(u.Pos, u.Target) <= GameConfig.ArriveDist * 2.5f, $"Unit stopped {Vector2.Distance(u.Pos, u.Target):0} from its slot at {u.Target}");
+        });
+    }
+
+    [Fact]
     public void SmallGroupOnOpenGround_EveryUnitSettlesInItsSlot()
     {
         var spawns = Enumerable.Range(0, 16).Select(i => new Vector2(i % 4 * 40, i / 4 * 40));

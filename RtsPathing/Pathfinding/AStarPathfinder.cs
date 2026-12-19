@@ -34,6 +34,8 @@ public class AStarPathfinder : IPathfinder
     private readonly PathfindingGrid _grid;
     private readonly PathSmoother _smoother;
     private Segment[] _obstacles = [];
+    private SpatialGrid _obstacleGrid;
+    private readonly List<int> _nearbyObstacles = [];
 
     // Search state, one slot per cell, reused between searches. A slot only counts for the
     // current search if its stamp equals _searchStamp, so nothing has to be cleared between searches.
@@ -50,6 +52,7 @@ public class AStarPathfinder : IPathfinder
     {
         _grid = grid;
         _smoother = new PathSmoother(grid);
+        _obstacleGrid = NewObstacleGrid();
 
         int cells = grid.Width * grid.Height;
         _costFromStart = new float[cells];
@@ -90,9 +93,46 @@ public class AStarPathfinder : IPathfinder
 
     public bool HasClearLine(Vector2 from, Vector2 to) => _smoother.HasLineOfSight(from, to);
 
+    public bool CanReach(Vector2 from, Vector2 to, float clearance)
+    {
+        if (!TryGetWalkableNear(_grid.WorldToGrid(from), from, out var fromCell) ||
+            !TryGetWalkableNear(_grid.WorldToGrid(to), to, out var toCell) ||
+            !_grid.AreConnected(fromCell, toCell))
+            return false;
+
+        float clearanceSq = clearance * clearance;
+        _obstacleGrid.Query(to, clearance, _nearbyObstacles);
+        foreach (int index in _nearbyObstacles)
+        {
+            var obstacle = _obstacles[index];
+            if (Vector2.DistanceSquared(to, obstacle.ClosestPointTo(to)) < clearanceSq)
+                return false;
+        }
+        return true;
+    }
+
+    public Vector2 ClosestReachablePoint(Vector2 from, Vector2 target)
+    {
+        if (!TryGetWalkableNear(_grid.WorldToGrid(from), from, out var fromCell))
+            return target; // the unit itself is stuck in a wall; nothing better to offer
+
+        var targetCell = _grid.WorldToGrid(target);
+        if (TryGetWalkableNear(targetCell, target, out var walkableTarget))
+        {
+            if (_grid.AreConnected(fromCell, walkableTarget))
+                return target;
+            targetCell = walkableTarget;
+        }
+
+        return _grid.GridToWorld(_grid.ClosestConnectedCell(fromCell, targetCell));
+    }
+
     public void UpdateObstacles(IEnumerable<Segment> obstacles)
     {
         _obstacles = obstacles.ToArray();
+        _obstacleGrid = NewObstacleGrid();
+        for (int i = 0; i < _obstacles.Length; i++)
+            _obstacleGrid.Add(i, _obstacles[i].A, _obstacles[i].B);
         _grid.ClearAllBlocked();
         foreach (var obstacle in _obstacles)
             _grid.MarkLineAsBlocked(obstacle.A, obstacle.B, ObstacleThickness);
@@ -222,7 +262,26 @@ public class AStarPathfinder : IPathfinder
         return false;
     }
 
-    private bool CrossesObstacle(Segment line) => _obstacles.Any(line.Intersects);
+    private bool CrossesObstacle(Segment line)
+    {
+        // The square around the midpoint with half the larger extent covers the line's bounding box.
+        var extent = Vector2.Abs(line.B - line.A);
+        _obstacleGrid.Query((line.A + line.B) * 0.5f, MathF.Max(extent.X, extent.Y) * 0.5f, _nearbyObstacles);
+        foreach (int index in _nearbyObstacles)
+        {
+            if (line.Intersects(_obstacles[index]))
+                return true;
+        }
+        return false;
+    }
+
+    /// <summary>Walls by location, so reachability checks only look at nearby ones. Cells of two grid cells.</summary>
+    private SpatialGrid NewObstacleGrid()
+    {
+        var size = new Vector2(_grid.Width, _grid.Height) * _grid.CellSize;
+        var min = _grid.GridToWorld(new GridCell(0, 0)) - new Vector2(_grid.CellSize * 0.5f);
+        return new SpatialGrid(new WorldRect(min.X, min.Y, min.X + size.X, min.Y + size.Y), _grid.CellSize * 2f);
+    }
 
     /// <summary>The cells on the square ring <paramref name="radius"/> cells away from <paramref name="center"/>.</summary>
     private static IEnumerable<GridCell> RingCells(GridCell center, int radius)
