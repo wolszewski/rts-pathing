@@ -121,12 +121,49 @@ public class GroupMoveCommandTests
     [Fact]
     public void GroupSplitAcrossObstacle_FollowersGetOwnPaths()
     {
-        // Leader is next to its first waypoint; both followers are far away from it.
+        // Leader is next to its first waypoint; both followers are far away from it, and from each other.
         var leader = new Unit(new Vector2(390, 0), 5);
-        var followers = new[] { new Unit(new Vector2(-400, 0), 5), new Unit(new Vector2(-400, 40), 5) };
+        var followers = new[] { new Unit(new Vector2(-400, 0), 5), new Unit(new Vector2(-400, 300), 5) };
         var pathfinder = new FakePathfinder((s, g) => [s, new Vector2(400, 10), new Vector2(450, 50), g]);
 
         CreateCommand(pathfinder).Execute([leader, .. followers], new Vector2(500, 0));
+
+        Assert.Equal(3, pathfinder.Calls.Count);
+    }
+
+    /// <summary>The leader's route starts right next to it; followers far behind get a detour of their own.</summary>
+    private static List<Vector2> SplitGroupPaths(Vector2 start, Vector2 goal) =>
+        start.X > 0 ? [start, new Vector2(400, 10), goal] : [start, new Vector2(0, -300), goal];
+
+    [Fact]
+    public void GroupSplit_FollowersStandingTogether_ShareOneSearch()
+    {
+        var leader = new Unit(new Vector2(390, 0), 5);
+        var first = new Unit(new Vector2(-400, 0), 5);
+        var second = new Unit(new Vector2(-400, 40), 5);
+        var pathfinder = new FakePathfinder(SplitGroupPaths);
+
+        CreateCommand(pathfinder).Execute([leader, first, second], new Vector2(500, 0));
+
+        Assert.Equal(2, pathfinder.Calls.Count); // leader + one follower
+        Assert.Equal(first.Path!.Count, second.Path!.Count);
+        Assert.Equal(second.Pos, second.Path[0]);
+        Assert.Equal(second.Target, second.Path[^1]);
+        TestHelpers.AssertClose(new Vector2(0, -300), second.Path[1], tolerance: 60f); // same detour, shifted
+    }
+
+    [Fact]
+    public void GroupSplit_FollowersWithAWallBetweenThem_DoNotShare()
+    {
+        var leader = new Unit(new Vector2(390, 0), 5);
+        var first = new Unit(new Vector2(-400, 0), 5);
+        var second = new Unit(new Vector2(-400, 40), 5);
+        var pathfinder = new FakePathfinder(SplitGroupPaths)
+        {
+            ClearLine = (a, b) => (a.Y < 20) == (b.Y < 20), // a wall along y = 20
+        };
+
+        CreateCommand(pathfinder).Execute([leader, first, second], new Vector2(500, 0));
 
         Assert.Equal(3, pathfinder.Calls.Count);
     }

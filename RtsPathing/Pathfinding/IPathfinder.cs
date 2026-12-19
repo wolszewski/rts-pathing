@@ -17,6 +17,9 @@ public interface IPathfinder
     /// </summary>
     List<Vector2>? FindPath(Vector2 start, Vector2 goal);
 
+    /// <summary>True if a unit can walk in a straight line from <paramref name="from"/> to <paramref name="to"/>.</summary>
+    bool HasClearLine(Vector2 from, Vector2 to);
+
     /// <summary>
     /// Rebuilds the walkability data from the given obstacles.
     /// </summary>

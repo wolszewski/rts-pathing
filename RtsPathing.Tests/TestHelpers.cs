@@ -53,6 +53,11 @@ internal sealed class FakePathfinder(Func<Vector2, Vector2, List<Vector2>?> find
 
     public List<(Vector2 Start, Vector2 Goal)> Calls { get; } = [];
 
+    /// <summary>Answers <see cref="HasClearLine"/>; by default there are no walls.</summary>
+    public Func<Vector2, Vector2, bool> ClearLine { get; init; } = (_, _) => true;
+
+    public bool HasClearLine(Vector2 from, Vector2 to) => ClearLine(from, to);
+
     public List<Vector2>? FindPath(Vector2 start, Vector2 goal)
     {
         Calls.Add((start, goal));

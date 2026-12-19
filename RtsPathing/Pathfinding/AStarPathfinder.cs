@@ -88,6 +88,8 @@ public class AStarPathfinder : IPathfinder
         return path;
     }
 
+    public bool HasClearLine(Vector2 from, Vector2 to) => _smoother.HasLineOfSight(from, to);
+
     public void UpdateObstacles(IEnumerable<Segment> obstacles)
     {
         _obstacles = obstacles.ToArray();
