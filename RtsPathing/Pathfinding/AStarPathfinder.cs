@@ -6,7 +6,8 @@ namespace RtsPathing.Pathfinding;
 /// <summary>
 /// 8-directional A* on a <see cref="PathfindingGrid"/>, followed by line-of-sight smoothing.
 /// When the goal can't be reached, the path leads to the closest reachable cell and then
-/// to the goal, so units get as near as the walls allow.
+/// to the goal, so units get as near as the walls allow. Reachability comes from the grid's
+/// regions, so an unreachable goal costs one ordinary search rather than a search of the whole map.
 /// </summary>
 public class AStarPathfinder : IPathfinder
 {
@@ -68,11 +69,13 @@ public class AStarPathfinder : IPathfinder
         if (!TryGetWalkableNear(startCell, start, out startCell))
             return DirectPath(start, goal);
 
-        // A goal deep inside a wall can't be snapped; searching towards it still finds the closest approach.
+        // A goal that can't be reached (deep inside a wall, or in a closed-off area) is replaced by
+        // the closest cell that can, so the search never has to explore everything to find out.
         if (TryGetWalkableNear(goalCell, goal, out var walkableGoal))
             goalCell = walkableGoal;
+        var searchGoal = _grid.ClosestConnectedCell(startCell, goalCell);
 
-        var reached = Search(startCell, goalCell);
+        var reached = Search(startCell, searchGoal);
         if (reached == startCell)
             return DirectPath(start, goal);
 

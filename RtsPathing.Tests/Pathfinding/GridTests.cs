@@ -107,3 +107,80 @@ public class PathfindingGridTests
         Assert.True(_grid.IsWalkable(new GridCell(10, 10)));
     }
 }
+
+public class GridRegionTests
+{
+    private readonly PathfindingGrid _grid = new(10, 10, 50);
+
+    private void BlockColumn(int x)
+    {
+        for (int y = 0; y < _grid.Height; y++)
+            _grid.SetWalkable(new GridCell(x, y), false);
+    }
+
+    [Fact]
+    public void OpenGrid_IsOneRegion()
+    {
+        Assert.True(_grid.AreConnected(new GridCell(0, 0), new GridCell(9, 9)));
+    }
+
+    [Fact]
+    public void FullWall_SplitsTheGridIntoTwoRegions()
+    {
+        BlockColumn(5);
+
+        Assert.False(_grid.AreConnected(new GridCell(0, 0), new GridCell(9, 9)));
+        Assert.True(_grid.AreConnected(new GridCell(0, 0), new GridCell(4, 9)));
+        Assert.False(_grid.AreConnected(new GridCell(0, 0), new GridCell(5, 0))); // blocked cells belong to no region
+    }
+
+    [Fact]
+    public void DiagonalGap_ConnectsLikeAStarDoes()
+    {
+        // A two-row wall (y = 4 and 5) whose only gap is the diagonal step (4,4) -> (5,5).
+        for (int x = 0; x < _grid.Width; x++)
+        {
+            if (x != 4) _grid.SetWalkable(new GridCell(x, 4), false);
+            if (x != 5) _grid.SetWalkable(new GridCell(x, 5), false);
+        }
+
+        Assert.True(_grid.AreConnected(new GridCell(0, 0), new GridCell(9, 9)));
+    }
+
+    [Fact]
+    public void Regions_FollowChangesToTheGrid()
+    {
+        Assert.True(_grid.AreConnected(new GridCell(0, 0), new GridCell(9, 9)));
+
+        BlockColumn(5);
+        Assert.False(_grid.AreConnected(new GridCell(0, 0), new GridCell(9, 9)));
+
+        _grid.ClearAllBlocked();
+        Assert.True(_grid.AreConnected(new GridCell(0, 0), new GridCell(9, 9)));
+    }
+
+    [Fact]
+    public void ClosestConnectedCell_FindsTheNearestCellOnTheStartsSide()
+    {
+        BlockColumn(5);
+
+        var closest = _grid.ClosestConnectedCell(from: new GridCell(0, 3), target: new GridCell(8, 3));
+
+        Assert.Equal(new GridCell(4, 3), closest);
+    }
+
+    [Fact]
+    public void ClosestConnectedCell_OfEquallyCloseCells_PicksTheOneNearerTheStart()
+    {
+        // A sealed 1-cell room at (5,5); the cells around its walls are all equally close to it.
+        for (int x = 4; x <= 6; x++)
+        for (int y = 4; y <= 6; y++)
+            _grid.SetWalkable(new GridCell(x, y), x == 5 && y == 5);
+
+        var fromBelow = _grid.ClosestConnectedCell(from: new GridCell(5, 9), target: new GridCell(5, 5));
+        var fromAbove = _grid.ClosestConnectedCell(from: new GridCell(5, 0), target: new GridCell(5, 5));
+
+        Assert.Equal(new GridCell(5, 7), fromBelow);
+        Assert.Equal(new GridCell(5, 3), fromAbove);
+    }
+}
