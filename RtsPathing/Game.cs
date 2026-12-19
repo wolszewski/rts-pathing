@@ -15,7 +15,7 @@ public sealed class Game
     private readonly World _world;
     private readonly CameraController _camera = new();
     private readonly WorldRenderer _worldRenderer = new();
-    private readonly FixedTimestep _timestep = new(GameConfig.TickDt);
+    private readonly FixedTimestep _timestep = new(GameConfig.TickDt, GameConfig.MaxTicksPerFrame);
     private readonly UnitCommandController _unitCommands;
 
     public Game(World world)
