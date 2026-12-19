@@ -4,8 +4,10 @@ namespace RtsPathing;
 
 public static class GameConfig
 {
-    public const int ScreenW = 1280;
-    public const int ScreenH = 720;
+    public const int InitialScreenW = 1280;      // window size at startup; the window can be resized
+    public const int InitialScreenH = 720;
+    public const int MinScreenW = 320;
+    public const int MinScreenH = 240;
     public const int TargetFps = 240;           // render cap (high so vsync/off works smoothly)
     public const float TickDt = 0.005f;         // 5ms fixed tick (200 Hz)
 

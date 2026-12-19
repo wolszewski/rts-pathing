@@ -31,8 +31,9 @@ public sealed class Game
 
     public void Run()
     {
-        Raylib.SetConfigFlags(ConfigFlags.VSyncHint);
-        Raylib.InitWindow(GameConfig.ScreenW, GameConfig.ScreenH, "2D RTS Pathing with A* (200x200 grid)");
+        Raylib.SetConfigFlags(ConfigFlags.VSyncHint | ConfigFlags.ResizableWindow);
+        Raylib.InitWindow(GameConfig.InitialScreenW, GameConfig.InitialScreenH, "2D RTS Pathing with A* (200x200 grid)");
+        Raylib.SetWindowMinSize(GameConfig.MinScreenW, GameConfig.MinScreenH);
         Raylib.SetTargetFPS(GameConfig.TargetFps);
 
         double previousTime = Raylib.GetTime();
