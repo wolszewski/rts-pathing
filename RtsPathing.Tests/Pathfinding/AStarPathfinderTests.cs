@@ -154,6 +154,55 @@ public class AStarPathfinderTests
         Assert.Equal([start, goal], _pathfinder.FindPath(start, goal));
     }
 
+    private static readonly Segment[] ClosedRoom =
+    [
+        new(new Vector2(-400, -400), new Vector2(-50, -400)),
+        new(new Vector2(-50, -400), new Vector2(-50, -50)),
+        new(new Vector2(-50, -50), new Vector2(-400, -50)),
+        new(new Vector2(-400, -50), new Vector2(-400, -400)),
+    ];
+
+    [Fact]
+    public void CanReach_OpenGround()
+    {
+        Assert.True(_pathfinder.CanReach(new Vector2(300, 300), new Vector2(-300, 200), clearance: 10));
+    }
+
+    [Fact]
+    public void CanReach_FalseIntoAClosedRoom()
+    {
+        _pathfinder.UpdateObstacles(ClosedRoom);
+        Assert.False(_pathfinder.CanReach(new Vector2(300, 300), new Vector2(-225, -225), clearance: 10));
+    }
+
+    [Fact]
+    public void CanReach_FalseTooCloseToAWall_TrueAtAUnitsDistanceFromIt()
+    {
+        _pathfinder.UpdateObstacles([new Segment(new Vector2(0, -400), new Vector2(0, 400))]);
+
+        Assert.False(_pathfinder.CanReach(new Vector2(300, 0), new Vector2(5, 100), clearance: 10));
+        Assert.True(_pathfinder.CanReach(new Vector2(300, 0), new Vector2(15, 100), clearance: 10));
+    }
+
+    [Fact]
+    public void ClosestReachablePoint_IsTheTargetWhenReachable()
+    {
+        Assert.Equal(new Vector2(-300, 200), _pathfinder.ClosestReachablePoint(new Vector2(300, 300), new Vector2(-300, 200)));
+    }
+
+    [Fact]
+    public void ClosestReachablePoint_InsideAClosedRoom_IsJustOutsideIt()
+    {
+        _pathfinder.UpdateObstacles(ClosedRoom);
+
+        var point = _pathfinder.ClosestReachablePoint(new Vector2(300, 300), new Vector2(-100, -225));
+
+        // Walls block a 3-cell band in the grid, so the first walkable cell centre outside the
+        // east wall (x = -50) is at x = 75, straight out from the target.
+        Assert.True(_pathfinder.CanReach(new Vector2(300, 300), point, clearance: 0), $"{point} is not reachable");
+        Assert.Equal(new Vector2(75, -225), point);
+    }
+
     [Fact]
     public void UpdateObstacles_ClearsPreviousObstacles()
     {

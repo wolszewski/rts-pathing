@@ -58,6 +58,16 @@ internal sealed class FakePathfinder(Func<Vector2, Vector2, List<Vector2>?> find
 
     public bool HasClearLine(Vector2 from, Vector2 to) => ClearLine(from, to);
 
+    /// <summary>Answers <see cref="CanReach"/>; by default everything is reachable.</summary>
+    public Func<Vector2, bool> Reachable { get; init; } = _ => true;
+
+    /// <summary>Answers <see cref="ClosestReachablePoint"/> for unreachable targets; by default the target itself.</summary>
+    public Func<Vector2, Vector2> ClosestReachable { get; init; } = target => target;
+
+    public bool CanReach(Vector2 from, Vector2 to, float clearance) => Reachable(to);
+
+    public Vector2 ClosestReachablePoint(Vector2 from, Vector2 target) => Reachable(target) ? target : ClosestReachable(target);
+
     public List<Vector2>? FindPath(Vector2 start, Vector2 goal)
     {
         Calls.Add((start, goal));

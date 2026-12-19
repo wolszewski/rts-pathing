@@ -6,7 +6,8 @@ using RtsPathing.Units;
 namespace RtsPathing.Commands;
 
 /// <summary>
-/// Sends a group of units to a point: lays out a formation, picks a leader, and gives
+/// Sends a group of units to a point: lays out a formation where the units can actually
+/// stand (moving it out of buildings and walls), picks a leader, and gives
 /// every unit a path. Only the leader runs the pathfinder, unless the group is split
 /// across obstacles; then followers get their own paths, one search per cluster of units
 /// standing together.
@@ -25,6 +26,9 @@ public sealed class GroupMoveCommand(IPathfinder pathfinder, IFormation formatio
     /// </summary>
     private const float SharePathDistance = 100f;
 
+    /// <summary>How many times the formation is enlarged to make up for slots units can't reach.</summary>
+    private const int MaxFormationRetries = 4;
+
     /// <summary>A unit that ran its own search, and what the search returned.</summary>
     private readonly record struct SearchedRoute(Vector2 Start, List<Vector2>? Path);
 
@@ -33,10 +37,10 @@ public sealed class GroupMoveCommand(IPathfinder pathfinder, IFormation formatio
         if (units.Count == 0)
             return;
 
-        var slots = formation.Calculate(destination, units.Select(u => u.Radius).ToArray());
-        assigner.Assign(units, slots);
-
         var leader = ClosestTo(units, destination);
+        var centre = pathfinder.ClosestReachablePoint(leader.Pos, destination);
+        assigner.Assign(units, ReachableSlots(centre, units.Select(u => u.Radius).ToArray()));
+
         foreach (var unit in units)
             unit.IsGroupLeader = ReferenceEquals(unit, leader);
 
@@ -53,6 +57,37 @@ public sealed class GroupMoveCommand(IPathfinder pathfinder, IFormation formatio
         List<SearchedRoute> searched = [new(leader.Pos, leaderPath)];
         foreach (var unit in units)
             unit.FollowPath(ChoosePath(unit, leader, leaderPath, isSplit, searched));
+    }
+
+    /// <summary>
+    /// Formation slots around <paramref name="centre"/> that a unit can walk to and stand on. Slots inside
+    /// buildings or on walls are replaced: the formation is laid out again with extra slots, and the
+    /// reachable ones closest to the centre are used. In open ground this is just the formation.
+    /// </summary>
+    private List<Vector2> ReachableSlots(Vector2 centre, float[] radii)
+    {
+        float clearance = radii.Max();
+        var slots = formation.Calculate(centre, radii);
+        var reachable = slots.Where(slot => pathfinder.CanReach(centre, slot, clearance)).ToList();
+        if (reachable.Count == radii.Length)
+            return reachable;
+
+        for (int retry = 0; retry < MaxFormationRetries && reachable.Count < radii.Length; retry++)
+        {
+            // Each retry doubles the number of extra slots, sized for the largest unit.
+            int extra = (radii.Length - reachable.Count) << (retry + 1);
+            var padded = radii.Concat(Enumerable.Repeat(clearance, extra)).ToArray();
+            reachable = formation.Calculate(centre, padded)
+                .Where(slot => pathfinder.CanReach(centre, slot, clearance))
+                .OrderBy(slot => Vector2.DistanceSquared(slot, centre)) // stable: ties keep formation order
+                .Take(radii.Length)
+                .ToList();
+        }
+
+        // Hemmed in on all sides: the rest share the centre and settle by pushing.
+        while (reachable.Count < radii.Length)
+            reachable.Add(centre);
+        return reachable;
     }
 
     private List<Vector2>? ChoosePath(Unit unit, Unit leader, List<Vector2> leaderPath, bool isSplit, List<SearchedRoute> searched)

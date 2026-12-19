@@ -168,6 +168,49 @@ public class GroupMoveCommandTests
         Assert.Equal(3, pathfinder.Calls.Count);
     }
 
+    private static Unit[] Row(int count) =>
+        Enumerable.Range(0, count).Select(i => new Unit(new Vector2(-500 + i * 30, 0), 5)).ToArray();
+
+    [Fact]
+    public void AllSlotsReachable_FormationIsUnchanged()
+    {
+        var units = Row(12);
+        var expected = new CircularFormation(20f).Calculate(new Vector2(300, 0), units.Select(u => u.Radius).ToArray());
+
+        CreateCommand(new FakePathfinder()).Execute(units, new Vector2(300, 0));
+
+        Assert.Equal(expected.OrderBy(p => p.X).ThenBy(p => p.Y), units.Select(u => u.Target).OrderBy(p => p.X).ThenBy(p => p.Y));
+    }
+
+    [Fact]
+    public void UnreachableSlots_AreReplacedByReachableOnes()
+    {
+        var units = Row(12);
+        var pathfinder = new FakePathfinder { Reachable = p => p.X < 310 }; // a wall just right of the destination
+
+        CreateCommand(pathfinder).Execute(units, new Vector2(300, 0));
+
+        Assert.All(units, u => Assert.True(u.Target.X < 310, $"Slot {u.Target} is unreachable"));
+        Assert.Equal(units.Length, units.Select(u => u.Target).Distinct().Count());
+    }
+
+    [Fact]
+    public void UnreachableDestination_FormationGathersAroundTheClosestReachablePoint()
+    {
+        var units = Row(5);
+        var pathfinder = new FakePathfinder
+        {
+            Reachable = p => p.X < 200,
+            ClosestReachable = _ => new Vector2(150, 0),
+        };
+
+        CreateCommand(pathfinder).Execute(units, new Vector2(300, 0));
+
+        var centre = units.Aggregate(Vector2.Zero, (sum, u) => sum + u.Target) / units.Length;
+        Assert.True(Vector2.Distance(centre, new Vector2(150, 0)) < 40, $"Formation centred at {centre}");
+        Assert.All(units, u => Assert.True(u.Target.X < 200));
+    }
+
     [Fact]
     public void NoLeaderPath_EveryoneMovesDirectly()
     {

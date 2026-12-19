@@ -21,6 +21,18 @@ public interface IPathfinder
     bool HasClearLine(Vector2 from, Vector2 to);
 
     /// <summary>
+    /// True if a unit with radius <paramref name="clearance"/> standing at <paramref name="from"/> can walk
+    /// to <paramref name="to"/> and stand there without touching a wall.
+    /// </summary>
+    bool CanReach(Vector2 from, Vector2 to, float clearance);
+
+    /// <summary>
+    /// <paramref name="target"/> if a unit at <paramref name="from"/> can reach it, otherwise the reachable
+    /// point closest to it.
+    /// </summary>
+    Vector2 ClosestReachablePoint(Vector2 from, Vector2 target);
+
+    /// <summary>
     /// Rebuilds the walkability data from the given obstacles.
     /// </summary>
     void UpdateObstacles(IEnumerable<Segment> obstacles);
