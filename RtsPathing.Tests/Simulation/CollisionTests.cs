@@ -94,7 +94,7 @@ public class ObstacleCollisionResolverTests
     {
         var unit = new Unit(new Vector2(10, 2), 5);
 
-        new ObstacleCollisionResolver([Wall]).Resolve(unit);
+        new ObstacleCollisionResolver(new ObstacleIndex([Wall])).Resolve(unit);
 
         TestHelpers.AssertClose(new Vector2(10, 5), unit.Pos);
     }
@@ -104,7 +104,7 @@ public class ObstacleCollisionResolverTests
     {
         var unit = new Unit(new Vector2(10, 2), 5) { Vel = new Vector2(30, -40) };
 
-        new ObstacleCollisionResolver([Wall]).Resolve(unit);
+        new ObstacleCollisionResolver(new ObstacleIndex([Wall])).Resolve(unit);
 
         TestHelpers.AssertClose(new Vector2(30 * 0.9f, 40 * GameConfig.ObstacleBounceReduction), unit.Vel);
     }
@@ -114,7 +114,7 @@ public class ObstacleCollisionResolverTests
     {
         var unit = new Unit(new Vector2(10, 2), 5) { Vel = new Vector2(0, 40) };
 
-        new ObstacleCollisionResolver([Wall]).Resolve(unit);
+        new ObstacleCollisionResolver(new ObstacleIndex([Wall])).Resolve(unit);
 
         Assert.Equal(new Vector2(0, 40), unit.Vel);
     }
@@ -124,7 +124,7 @@ public class ObstacleCollisionResolverTests
     {
         var unit = new Unit(new Vector2(10, 20), 5) { Vel = new Vector2(0, -40) };
 
-        new ObstacleCollisionResolver([Wall]).Resolve(unit);
+        new ObstacleCollisionResolver(new ObstacleIndex([Wall])).Resolve(unit);
 
         Assert.Equal(new Vector2(10, 20), unit.Pos);
         Assert.Equal(new Vector2(0, -40), unit.Vel);
@@ -139,7 +139,7 @@ public class AvoidanceForcesTests
         var unit = new Unit(Vector2.Zero, 5);
         var neighbour = new Unit(new Vector2(10, 0), 5);
 
-        var force = new AvoidanceForces([unit, neighbour], []).FromUnits(unit, arrivalFactor: 0f);
+        var force = new AvoidanceForces(new UnitSpatialIndex([unit, neighbour]), new ObstacleIndex([])).FromUnits(unit, arrivalFactor: 0f);
 
         Assert.True(force.X < 0);
         Assert.Equal(0f, force.Y, 5);
@@ -151,19 +151,68 @@ public class AvoidanceForcesTests
         var unit = new Unit(Vector2.Zero, 5);
         var neighbour = new Unit(new Vector2(10, 0), 5) { Vel = new Vector2(50, 0) };
 
-        Assert.Equal(Vector2.Zero, new AvoidanceForces([unit, neighbour], []).FromUnits(unit, 0f));
+        Assert.Equal(Vector2.Zero, new AvoidanceForces(new UnitSpatialIndex([unit, neighbour]), new ObstacleIndex([])).FromUnits(unit, 0f));
     }
 
     [Fact]
     public void FromObstacles_OnlyWhenHeadingTowardsWall()
     {
         var wall = new Segment(new Vector2(-100, 20), new Vector2(100, 20));
-        var avoidance = new AvoidanceForces([], [wall]);
+        var avoidance = new AvoidanceForces(new UnitSpatialIndex([]), new ObstacleIndex([wall]));
 
         var towards = new Unit(Vector2.Zero, 5) { Vel = new Vector2(0, 50) };
         var away = new Unit(Vector2.Zero, 5) { Vel = new Vector2(0, -50) };
 
         Assert.True(avoidance.FromObstacles(towards).Y < 0);
         Assert.Equal(Vector2.Zero, avoidance.FromObstacles(away));
+    }
+}
+
+public class UnitCollisionResolverAllTests
+{
+    private static Unit[] Crowd(int seed)
+    {
+        // Dense enough that most units overlap several others, with a few far-away stragglers.
+        var rng = new Random(seed);
+        var units = new Unit[300];
+        for (int i = 0; i < units.Length; i++)
+        {
+            float spread = i % 25 == 0 ? 3000f : 150f;
+            var pos = new Vector2((float)(rng.NextDouble() * 2 - 1) * spread, (float)(rng.NextDouble() * 2 - 1) * spread);
+            units[i] = new Unit(pos, 4f + (float)rng.NextDouble() * 10f);
+            if (i % 3 == 0)
+                units[i].AssignMoveOrder(Vector2.Zero, groupId: 1 + i % 2);
+            if (i % 2 == 0)
+                units[i].Vel = new Vector2(50, 0);
+        }
+        return units;
+    }
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    [InlineData(3)]
+    public void ResolveAll_GivesExactlyTheSameResultAsCheckingEveryPair(int seed)
+    {
+        var expected = Crowd(seed);
+        var actual = Crowd(seed);
+        var resolver = new UnitCollisionResolver(new UnitSpatialIndex(actual));
+
+        for (int pass = 0; pass < 5; pass++)
+        {
+            for (int i = 0; i < expected.Length; i++)
+                for (int j = i + 1; j < expected.Length; j++)
+                    UnitCollisionResolver.ResolvePair(expected[i], expected[j]);
+
+            resolver.ResolveAll();
+        }
+
+        for (int i = 0; i < expected.Length; i++)
+        {
+            Assert.Equal(expected[i].Pos, actual[i].Pos);
+            Assert.Equal(expected[i].WasPushed, actual[i].WasPushed);
+            Assert.Equal(expected[i].TotalPushDistance, actual[i].TotalPushDistance);
+            Assert.Equal(expected[i].HasTarget, actual[i].HasTarget);
+        }
     }
 }

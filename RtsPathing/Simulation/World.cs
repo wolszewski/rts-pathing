@@ -15,6 +15,7 @@ public sealed class World
     private readonly PushRecoveryBehavior _pushRecovery;
     private readonly ObstacleCollisionResolver _obstacleCollisions;
     private readonly UnitCollisionResolver _unitCollisions;
+    private readonly UnitSpatialIndex _unitIndex;
     private readonly WorldRect _bounds;
 
     public World(IEnumerable<Unit> units, IEnumerable<Segment> obstacles, IPathfinder pathfinder, WorldRect bounds)
@@ -24,12 +25,15 @@ public sealed class World
         Pathfinder = pathfinder;
         _bounds = bounds;
 
-        var arrival = new ArrivalRules(_units);
-        var avoidance = new AvoidanceForces(_units, Obstacles);
+        _unitIndex = new UnitSpatialIndex(_units, bounds);
+        var obstacleIndex = new ObstacleIndex(Obstacles, bounds);
+
+        var arrival = new ArrivalRules(_unitIndex);
+        var avoidance = new AvoidanceForces(_unitIndex, obstacleIndex);
         _moveToTarget = new MoveToTargetBehavior(arrival, new StuckDetector(pathfinder), avoidance);
         _pushRecovery = new PushRecoveryBehavior(arrival);
-        _obstacleCollisions = new ObstacleCollisionResolver(Obstacles);
-        _unitCollisions = new UnitCollisionResolver(_units);
+        _obstacleCollisions = new ObstacleCollisionResolver(obstacleIndex);
+        _unitCollisions = new UnitCollisionResolver(_unitIndex);
     }
 
     public IReadOnlyList<Unit> Units => _units;
@@ -39,8 +43,12 @@ public sealed class World
 
     public void Step(float dt)
     {
-        foreach (var unit in _units)
-            MoveUnit(unit, dt);
+        _unitIndex.RefreshAll();
+        for (int i = 0; i < _units.Length; i++)
+        {
+            MoveUnit(_units[i], dt);
+            _unitIndex.Refresh(i);
+        }
 
         _unitCollisions.ResolveAll();
         TickCount++;

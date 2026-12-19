@@ -7,8 +7,10 @@ namespace RtsPathing.Simulation;
 /// <summary>
 /// Steering forces that bend a unit's desired direction away from nearby units and walls.
 /// </summary>
-public sealed class AvoidanceForces(IReadOnlyList<Unit> units, IReadOnlyList<Segment> obstacles)
+public sealed class AvoidanceForces(UnitSpatialIndex units, ObstacleIndex obstacles)
 {
+    private readonly List<int> _nearby = [];
+
     /// <summary>Units slower than this are treated as standing still and get steered around.</summary>
     private const float SlowUnitSpeed = 10f;
 
@@ -22,8 +24,10 @@ public sealed class AvoidanceForces(IReadOnlyList<Unit> units, IReadOnlyList<Seg
         Vector2 force = Vector2.Zero;
         float avoidanceScale = 1f - arrivalFactor * 0.8f;
 
-        foreach (var other in units)
+        units.Near(unit.Pos, unit.Radius + units.MaxRadius + GameConfig.AvoidanceRange, _nearby);
+        foreach (int index in _nearby)
         {
+            var other = units.Units[index];
             if (ReferenceEquals(other, unit) || other.Vel.LengthSquared() >= SlowUnitSpeed * SlowUnitSpeed)
                 continue;
 
@@ -55,8 +59,10 @@ public sealed class AvoidanceForces(IReadOnlyList<Unit> units, IReadOnlyList<Seg
         float reach = GameConfig.ObstacleDetectionRange + unit.Radius;
         Vector2 force = Vector2.Zero;
 
-        foreach (var obstacle in obstacles)
+        obstacles.Near(unit.Pos, reach, _nearby);
+        foreach (int index in _nearby)
         {
+            var obstacle = obstacles.Obstacles[index];
             Vector2 closest = obstacle.ClosestPointTo(unit.Pos);
             float distance = Vector2.Distance(unit.Pos, closest);
             if (distance > reach)

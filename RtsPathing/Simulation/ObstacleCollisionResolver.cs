@@ -7,14 +7,39 @@ namespace RtsPathing.Simulation;
 /// <summary>
 /// Pushes units out of walls and turns their velocity into a slide along the wall.
 /// </summary>
-public sealed class ObstacleCollisionResolver(IReadOnlyList<Segment> obstacles)
+public sealed class ObstacleCollisionResolver(ObstacleIndex obstacles)
 {
     private const float SlideFriction = 0.9f;
 
+    /// <summary>How far a unit may be pushed out of walls before nearby walls are looked up again.</summary>
+    private const float RequeryDistance = 4f;
+
+    private readonly List<int> _nearby = [];
+
+    /// <summary>Checks the nearby walls in index order, the same order as checking every wall.</summary>
     public void Resolve(Unit unit)
     {
-        foreach (var obstacle in obstacles)
-            ResolveAgainst(unit, obstacle);
+        float range = unit.Radius + RequeryDistance;
+        Vector2 lookedUpAt = unit.Pos;
+        obstacles.Near(lookedUpAt, range, _nearby);
+
+        int lastChecked = -1;
+        for (int k = 0; k < _nearby.Count; k++)
+        {
+            int index = _nearby[k];
+            if (index <= lastChecked)
+                continue;
+
+            ResolveAgainst(unit, obstacles.Obstacles[index]);
+            lastChecked = index;
+
+            if (Vector2.DistanceSquared(unit.Pos, lookedUpAt) > RequeryDistance * RequeryDistance)
+            {
+                lookedUpAt = unit.Pos;
+                obstacles.Near(lookedUpAt, range, _nearby);
+                k = -1;
+            }
+        }
     }
 
     private static void ResolveAgainst(Unit unit, Segment obstacle)
