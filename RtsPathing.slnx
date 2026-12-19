@@ -1,4 +1,5 @@
 <Solution>
   <Project Path="RtsPathing/RtsPathing.csproj" />
   <Project Path="RtsPathing.Tests/RtsPathing.Tests.csproj" />
+  <Project Path="RtsPathing.Tools/RtsPathing.Tools.csproj" />
 </Solution>
