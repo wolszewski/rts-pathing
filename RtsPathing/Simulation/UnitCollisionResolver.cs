@@ -26,8 +26,9 @@ public sealed class UnitCollisionResolver(IReadOnlyList<Unit> units)
         if (distSq >= minDist * minDist)
             return;
 
-        float dist = MathF.Sqrt(MathF.Max(distSq, 1e-6f));
-        Vector2 normal = dist > 1e-5f ? delta / dist : Vector2.UnitX; // a -> b
+        float dist = MathF.Sqrt(distSq);
+        // a -> b; units sitting exactly on top of each other have no direction, so pick one.
+        Vector2 normal = dist > 1e-5f ? delta / dist : Vector2.UnitX;
         float penetration = minDist - dist;
 
         bool aMoving = a.IsMoving;

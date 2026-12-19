@@ -30,7 +30,7 @@ public class UnitCollisionResolverTests
         TestHelpers.AssertClose(new Vector2(8, 0), b.Pos);
     }
 
-    [Fact(Skip = "Known bug: dist is clamped to >= 0.001, so the UnitX fallback never triggers and the normal is (0,0)")]
+    [Fact]
     public void ExactlyOnTopOfEachOther_SeparatesAlongX()
     {
         var a = new Unit(new Vector2(3, 3), 5);
@@ -38,8 +38,8 @@ public class UnitCollisionResolverTests
 
         UnitCollisionResolver.ResolvePair(a, b);
 
-        Assert.True(b.Pos.X > a.Pos.X);
-        Assert.Equal(a.Pos.Y, b.Pos.Y);
+        TestHelpers.AssertClose(new Vector2(-2, 3), a.Pos);
+        TestHelpers.AssertClose(new Vector2(8, 3), b.Pos);
     }
 
     [Fact]
