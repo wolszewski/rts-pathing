@@ -9,7 +9,12 @@ namespace RtsPathing.Rendering;
 /// </summary>
 public static class HudRenderer
 {
-    private const int TextX = 20;
+    // Sizes in design pixels (at the initial window size); HudLayout scales them to the window.
+    private const int PanelMargin = 10;
+    private const int PanelPadding = 10;
+    private const int PanelMinWidth = 470;
+    private const int TitleFontSize = 18;
+    private const int TitleLineHeight = 22;
     private const int FontSize = 16;
     private const int LineHeight = 20;
 
@@ -23,12 +28,7 @@ public static class HudRenderer
 
     public static void DrawOverlay(float zoom, long tickCount, int totalUnits, int visibleUnits, int visibleObstacles)
     {
-        Raylib.DrawRectangle(10, 10, 470, 140, Colors.WithAlpha(Color.Black, 0.45f));
-
-        int y = 18;
-        Raylib.DrawText("Controls:", TextX, y, 18, Color.RayWhite);
-        y += 22;
-
+        var layout = HudLayout.ForScreen(Raylib.GetScreenWidth(), Raylib.GetScreenHeight());
         string[] lines =
         [
             "WASD - pan   Q/E or wheel - zoom   R - reset view",
@@ -36,10 +36,24 @@ public static class HudRenderer
             $"Tick dt: {GameConfig.TickDt * 1000f:0.#} ms | Ticks: {tickCount}",
             $"FPS: {Raylib.GetFPS()}   Zoom: {zoom:0.00}   Units: {visibleUnits}/{totalUnits}   Visible Obstacles: {visibleObstacles}",
         ];
+
+        int fontSize = layout.Px(FontSize);
+        int padding = layout.Px(PanelPadding);
+        int textWidth = lines.Max(line => Raylib.MeasureText(line, fontSize));
+        int panelX = layout.Px(PanelMargin);
+        int panelWidth = Math.Max(layout.Px(PanelMinWidth), textWidth + 2 * padding);
+        int panelHeight = layout.Px(PanelPadding * 2 + TitleLineHeight + LineHeight * lines.Length - 2);
+        Raylib.DrawRectangle(panelX, panelX, panelWidth, panelHeight, Colors.WithAlpha(Color.Black, 0.45f));
+
+        int textX = panelX + padding;
+        int y = layout.Px(PanelMargin + PanelPadding - 2);
+        Raylib.DrawText("Controls:", textX, y, layout.Px(TitleFontSize), Color.RayWhite);
+        y += layout.Px(TitleLineHeight);
+
         foreach (var line in lines)
         {
-            Raylib.DrawText(line, TextX, y, FontSize, Color.RayWhite);
-            y += LineHeight;
+            Raylib.DrawText(line, textX, y, fontSize, Color.RayWhite);
+            y += layout.Px(LineHeight);
         }
     }
 }
