@@ -85,23 +85,19 @@ public sealed class Unit
     }
 
     /// <summary>The unit reached its target: stop and make this the new rest position.</summary>
-    public void CompleteMove()
-    {
-        HasTarget = false;
-        Vel = Vector2.Zero;
-        StuckTimer = 0f;
-        RestPosition = Pos;
-        WasPushed = false;
-        FollowPath(null);
-    }
+    public void CompleteMove() => StopAndRest();
 
     /// <summary>The unit could not make progress: stop where it is.</summary>
-    public void AbandonMove()
+    public void AbandonMove() => StopAndRest();
+
+    /// <summary>Ends the move order. Pushes taken while moving are forgotten; this spot becomes home.</summary>
+    private void StopAndRest()
     {
         HasTarget = false;
         Vel = Vector2.Zero;
         StuckTimer = 0f;
         RestPosition = Pos;
+        ClearPushState();
         FollowPath(null);
     }
 

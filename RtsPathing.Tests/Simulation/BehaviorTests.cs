@@ -191,6 +191,31 @@ public class PushRecoveryTests
     }
 
     [Fact]
+    public void PushesTakenWhileMoving_AreForgottenOnArrival()
+    {
+        var unit = TestHelpers.MovingUnit(Vector2.Zero, new Vector2(100, 0));
+        unit.RegisterPush(GameConfig.PushDistanceThreshold * 0.8f); // nudged while turning on the spot
+        unit.CompleteMove();
+
+        unit.RegisterPush(GameConfig.PushDistanceThreshold * 0.4f);
+
+        Assert.False(unit.WasPushed, "A small nudge after arriving must not start push recovery");
+    }
+
+    [Fact]
+    public void AbandoningMove_ClearsPushState()
+    {
+        var unit = TestHelpers.MovingUnit(Vector2.Zero, new Vector2(100, 0));
+        unit.RegisterPush(5f);
+
+        unit.AbandonMove();
+
+        Assert.False(unit.WasPushed);
+        Assert.Equal(0f, unit.TotalPushDistance);
+        Assert.Equal(unit.Pos, unit.RestPosition);
+    }
+
+    [Fact]
     public void SmallPush_BelowThreshold_DoesNotTriggerRecovery()
     {
         var unit = new Unit(Vector2.Zero, 5);
