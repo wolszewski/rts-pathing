@@ -10,6 +10,7 @@ public static class GameConfig
     public const int MinScreenH = 240;
     public const int TargetFps = 240;           // render cap (high so vsync/off works smoothly)
     public const float TickDt = 0.005f;         // 5ms fixed tick (200 Hz)
+    public const int MaxTicksPerFrame = 20;     // 100 ms of game time per frame at most; below 10 FPS the game slows down
 
     // Movement & rotation config
     public const float MaxSpeed = 120f;         // units per second

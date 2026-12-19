@@ -8,7 +8,8 @@ namespace RtsPathing.Commands;
 /// <summary>
 /// Sends a group of units to a point: lays out a formation, picks a leader, and gives
 /// every unit a path. Only the leader runs the pathfinder, unless the group is split
-/// across obstacles; then each follower gets its own path.
+/// across obstacles; then followers get their own paths, one search per cluster of units
+/// standing together.
 /// </summary>
 public sealed class GroupMoveCommand(IPathfinder pathfinder, IFormation formation, FormationAssigner assigner)
 {
@@ -17,6 +18,15 @@ public sealed class GroupMoveCommand(IPathfinder pathfinder, IFormation formatio
 
     /// <summary>Fraction of the group that must be cut off before the group counts as split.</summary>
     private const float SplitGroupFraction = 0.3f;
+
+    /// <summary>
+    /// A follower within this distance of a unit that already searched, with a clear line to it,
+    /// adapts that unit's route instead of running its own search. Two grid cells.
+    /// </summary>
+    private const float SharePathDistance = 100f;
+
+    /// <summary>A unit that ran its own search, and what the search returned.</summary>
+    private readonly record struct SearchedRoute(Vector2 Start, List<Vector2>? Path);
 
     public void Execute(IReadOnlyList<Unit> units, Vector2 destination)
     {
@@ -40,23 +50,46 @@ public sealed class GroupMoveCommand(IPathfinder pathfinder, IFormation formatio
         }
 
         bool isSplit = IsGroupSplit(units, leader, leaderPath);
+        List<SearchedRoute> searched = [new(leader.Pos, leaderPath)];
         foreach (var unit in units)
-            unit.FollowPath(ChoosePath(unit, leader, leaderPath, isSplit));
+            unit.FollowPath(ChoosePath(unit, leader, leaderPath, isSplit, searched));
     }
 
-    private List<Vector2>? ChoosePath(Unit unit, Unit leader, List<Vector2> leaderPath, bool isSplit)
+    private List<Vector2>? ChoosePath(Unit unit, Unit leader, List<Vector2> leaderPath, bool isSplit, List<SearchedRoute> searched)
     {
         if (ReferenceEquals(unit, leader))
             return leaderPath;
 
         if (isSplit)
         {
-            var ownPath = pathfinder.FindPath(unit.Pos, unit.Target);
+            var ownPath = OwnPath(unit, searched);
             if (ownPath is { Count: > 2 })
                 return ownPath;
         }
 
         return FollowerPathAdapter.Adapt(unit.Pos, unit.Target, leaderPath);
+    }
+
+    /// <summary>
+    /// The unit's own route: a nearby unit's search result shifted to this unit, or a new search
+    /// when no unit it can walk straight to has searched yet.
+    /// </summary>
+    private List<Vector2>? OwnPath(Unit unit, List<SearchedRoute> searched)
+    {
+        foreach (var route in searched)
+        {
+            if (Vector2.DistanceSquared(route.Start, unit.Pos) <= SharePathDistance * SharePathDistance &&
+                pathfinder.HasClearLine(route.Start, unit.Pos))
+            {
+                return route.Path is { Count: > 2 }
+                    ? FollowerPathAdapter.Adapt(unit.Pos, unit.Target, route.Path)
+                    : route.Path; // no detour needed there, so none here either
+            }
+        }
+
+        var path = pathfinder.FindPath(unit.Pos, unit.Target);
+        searched.Add(new SearchedRoute(unit.Pos, path));
+        return path;
     }
 
     /// <summary>

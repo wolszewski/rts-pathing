@@ -48,6 +48,26 @@ public class AStarPathfinderTests
     }
 
     [Fact]
+    public void StartInsideClosedRoom_PathStaysInsideAndEndsAtTheGoal()
+    {
+        _pathfinder.UpdateObstacles(
+        [
+            new Segment(new Vector2(-400, -400), new Vector2(-50, -400)),
+            new Segment(new Vector2(-50, -400), new Vector2(-50, -50)),
+            new Segment(new Vector2(-50, -50), new Vector2(-400, -50)),
+            new Segment(new Vector2(-400, -50), new Vector2(-400, -400)),
+        ]);
+        var start = new Vector2(-225, -225);
+        var goal = new Vector2(400, 400);
+
+        var path = _pathfinder.FindPath(start, goal)!;
+
+        Assert.Equal(start, path[0]);
+        Assert.Equal(goal, path[^1]);
+        Assert.All(path.SkipLast(1), p => Assert.True(p.X < -50 && p.Y < -50, $"{p} left the room"));
+    }
+
+    [Fact]
     public void GoalUnreachable_PathLeadsAroundWallsToClosestReachablePoint()
     {
         _pathfinder.UpdateObstacles(
