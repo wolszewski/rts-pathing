@@ -7,14 +7,53 @@ namespace RtsPathing.Simulation;
 /// Separates overlapping units. A moving unit shoves a stationary one out of its way;
 /// otherwise both give way equally.
 /// </summary>
-public sealed class UnitCollisionResolver(IReadOnlyList<Unit> units)
+public sealed class UnitCollisionResolver(UnitSpatialIndex index)
 {
+    /// <summary>
+    /// How far a unit may be pushed before its list of neighbours is looked up again.
+    /// The lookup range includes this slack, so the list stays complete until then.
+    /// </summary>
+    private const float RequeryDistance = 4f;
+
+    private readonly List<int> _neighbours = [];
+
+    /// <summary>
+    /// Resolves every overlapping pair once, in the same order as checking all pairs (i, j) with i &lt; j,
+    /// but only looks at units that can actually touch.
+    /// </summary>
     public void ResolveAll()
     {
+        var units = index.Units;
         for (int i = 0; i < units.Count; i++)
+            ResolveWithLaterUnits(i, units);
+    }
+
+    private void ResolveWithLaterUnits(int i, IReadOnlyList<Unit> units)
+    {
+        var unit = units[i];
+        float range = unit.Radius + index.MaxRadius + RequeryDistance;
+        Vector2 lookedUpAt = unit.Pos;
+        index.Near(lookedUpAt, range, _neighbours);
+
+        int lastResolved = i;
+        for (int k = 0; k < _neighbours.Count; k++)
         {
-            for (int j = i + 1; j < units.Count; j++)
-                ResolvePair(units[i], units[j]);
+            int j = _neighbours[k];
+            if (j <= lastResolved)
+                continue;
+
+            ResolvePair(unit, units[j]);
+            index.Refresh(i);
+            index.Refresh(j);
+            lastResolved = j;
+
+            // Shoved too far from where we looked: the list may now miss units we touch.
+            if (Vector2.DistanceSquared(unit.Pos, lookedUpAt) > RequeryDistance * RequeryDistance)
+            {
+                lookedUpAt = unit.Pos;
+                index.Near(lookedUpAt, range, _neighbours);
+                k = -1;
+            }
         }
     }
 

@@ -10,7 +10,7 @@ public class ArrivalRulesTests
     public void AloneUnit_UsesBaseThreshold()
     {
         var unit = new Unit(Vector2.Zero, 5);
-        Assert.Equal(GameConfig.ArriveDist, new ArrivalRules([unit]).GetArriveThreshold(unit, 5f));
+        Assert.Equal(GameConfig.ArriveDist, new ArrivalRules(new UnitSpatialIndex([unit])).GetArriveThreshold(unit, 5f));
     }
 
     [Fact]
@@ -19,7 +19,7 @@ public class ArrivalRulesTests
         var unit = new Unit(Vector2.Zero, 5);
         Unit[] units = [unit, new(new Vector2(12, 0), 5), new(new Vector2(-12, 0), 5)];
 
-        var rules = new ArrivalRules(units);
+        var rules = new ArrivalRules(new UnitSpatialIndex(units));
 
         Assert.Equal(GameConfig.ArriveDist * 2.5f, rules.GetArriveThreshold(unit, 5f));
         Assert.Equal(GameConfig.ArriveDist, rules.GetArriveThreshold(unit, 20f)); // far away: no crowd bonus
@@ -161,7 +161,7 @@ public class PushRecoveryTests
         unit.RegisterPush(1f);
         unit.Pos = new Vector2(30, 0);
         unit.PushRecoveryTimer = 2.999f;
-        var behavior = new PushRecoveryBehavior(new ArrivalRules([unit]));
+        var behavior = new PushRecoveryBehavior(new ArrivalRules(new UnitSpatialIndex([unit])));
 
         behavior.Update(unit, 0.01f);
 

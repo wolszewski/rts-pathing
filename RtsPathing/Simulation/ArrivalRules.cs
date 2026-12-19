@@ -7,8 +7,10 @@ namespace RtsPathing.Simulation;
 /// Decides when a unit is close enough to its destination. In a crowd the exact spot may be
 /// occupied, so the tolerance grows to stop units from jostling forever.
 /// </summary>
-public sealed class ArrivalRules(IReadOnlyList<Unit> units)
+public sealed class ArrivalRules(UnitSpatialIndex units)
 {
+    private readonly List<int> _nearby = [];
+
     private const float CrowdCheckDistance = 15f;
     private const float NeighborContactMargin = 5f;
     private const int CrowdedNeighborCount = 2;
@@ -30,8 +32,10 @@ public sealed class ArrivalRules(IReadOnlyList<Unit> units)
     private bool IsCrowded(Unit unit)
     {
         int touching = 0;
-        foreach (var other in units)
+        units.Near(unit.Pos, unit.Radius + units.MaxRadius + NeighborContactMargin, _nearby);
+        foreach (int index in _nearby)
         {
+            var other = units.Units[index];
             if (ReferenceEquals(other, unit))
                 continue;
 
