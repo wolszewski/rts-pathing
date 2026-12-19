@@ -16,8 +16,19 @@ public sealed class ObstacleCollisionResolver(ObstacleIndex obstacles)
 
     private readonly List<int> _nearby = [];
 
-    /// <summary>Checks the nearby walls in index order, the same order as checking every wall.</summary>
-    public void Resolve(Unit unit)
+    /// <summary>
+    /// After a unit moved: pushes it out of walls and turns its velocity into a slide along them.
+    /// Checks the nearby walls in index order, the same order as checking every wall.
+    /// </summary>
+    public void Resolve(Unit unit) => Resolve(unit, slide: true);
+
+    /// <summary>
+    /// After units were shoved by other units: only pushes the unit back out of walls. Its velocity
+    /// was already handled when it moved this tick.
+    /// </summary>
+    public void PushOut(Unit unit) => Resolve(unit, slide: false);
+
+    private void Resolve(Unit unit, bool slide)
     {
         float range = unit.Radius + RequeryDistance;
         Vector2 lookedUpAt = unit.Pos;
@@ -30,7 +41,7 @@ public sealed class ObstacleCollisionResolver(ObstacleIndex obstacles)
             if (index <= lastChecked)
                 continue;
 
-            ResolveAgainst(unit, obstacles.Obstacles[index]);
+            ResolveAgainst(unit, obstacles.Obstacles[index], slide);
             lastChecked = index;
 
             if (Vector2.DistanceSquared(unit.Pos, lookedUpAt) > RequeryDistance * RequeryDistance)
@@ -42,7 +53,7 @@ public sealed class ObstacleCollisionResolver(ObstacleIndex obstacles)
         }
     }
 
-    private static void ResolveAgainst(Unit unit, Segment obstacle)
+    private static void ResolveAgainst(Unit unit, Segment obstacle, bool slide)
     {
         Vector2 closest = obstacle.ClosestPointTo(unit.Pos);
         float penetration = unit.Radius - Vector2.Distance(unit.Pos, closest);
@@ -52,7 +63,7 @@ public sealed class ObstacleCollisionResolver(ObstacleIndex obstacles)
         Vector2 pushDir = AvoidanceForces.AwayFromSegment(unit.Pos, closest, obstacle);
         unit.Pos += pushDir * penetration;
 
-        if (unit.Vel.LengthSquared() > 0.001f)
+        if (slide && unit.Vel.LengthSquared() > 0.001f)
             unit.Vel = SlideAlong(unit.Vel, obstacle, pushDir);
     }
 

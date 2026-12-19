@@ -216,3 +216,21 @@ public class UnitCollisionResolverAllTests
         }
     }
 }
+
+public class WorldWallTests
+{
+    private static readonly Segment Wall = new(new Vector2(0, -100), new Vector2(0, 100));
+
+    [Fact]
+    public void IdleUnitShovedTowardsAWall_DoesNotEndTheTickInsideIt()
+    {
+        var idle = new Unit(new Vector2(6, 0), 5);                                    // 1 unit clear of the wall
+        var mover = TestHelpers.MovingUnit(new Vector2(14, 0), new Vector2(-200, 0)); // heading through it
+
+        var world = TestHelpers.CreateWorld([idle, mover], [Wall]);
+        world.Step(TestHelpers.Dt);
+
+        float distance = Vector2.Distance(idle.Pos, Wall.ClosestPointTo(idle.Pos));
+        Assert.True(distance >= idle.Radius - 1e-3f, $"Idle unit is {idle.Radius - distance:0.00} inside the wall");
+    }
+}
