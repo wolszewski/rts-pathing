@@ -48,7 +48,7 @@ public class AStarPathfinder : IPathfinder
         var goalCell = _grid.WorldToGrid(goal);
 
         if (startCell == goalCell)
-            return [start];
+            return DirectPath(start, goal);
 
         if (!TryGetWalkableNear(startCell, out startCell) || !TryGetWalkableNear(goalCell, out goalCell))
             return DirectPath(start, goal);

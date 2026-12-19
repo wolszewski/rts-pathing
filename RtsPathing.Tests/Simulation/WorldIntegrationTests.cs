@@ -102,6 +102,22 @@ public class WorldIntegrationTests
     }
 
     [Fact]
+    public void ShortMoveWithinOneGridCell_UnitReachesTarget()
+    {
+        // Start and destination are 42 units apart but inside the same 50-unit pathfinding cell.
+        var unit = new Unit(new Vector2(10, 10), 5);
+        var pathfinder = new AStarPathfinder(new PathfindingGrid(GameConfig.GridWidth, GameConfig.GridHeight, GameConfig.GridCellSize));
+        var world = new World([unit], [], pathfinder, GameConfig.WorldBounds);
+        var move = new GroupMoveCommand(pathfinder, new CircularFormation(GameConfig.FormationSpacing), new FormationAssigner());
+
+        move.Execute([unit], new Vector2(40, 40));
+        TestHelpers.RunFor(world, 3f);
+
+        Assert.False(unit.HasTarget);
+        Assert.True(Vector2.Distance(unit.Pos, new Vector2(40, 40)) <= GameConfig.ArriveDist, $"Unit stopped at {unit.Pos}");
+    }
+
+    [Fact]
     public void Step_CountsTicks()
     {
         _world.Step(TestHelpers.Dt);

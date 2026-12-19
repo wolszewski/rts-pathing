@@ -25,10 +25,10 @@ public class AStarPathfinderTests
     }
 
     [Fact]
-    public void SameCell_ReturnsSinglePoint()
+    public void SameCell_ReturnsDirectPathEndingAtGoal()
     {
         var path = _pathfinder.FindPath(new Vector2(10, 10), new Vector2(20, 20));
-        Assert.Equal([new Vector2(10, 10)], path);
+        Assert.Equal([new Vector2(10, 10), new Vector2(20, 20)], path);
     }
 
     [Fact]
