@@ -4,7 +4,7 @@ namespace RtsPathing.Formations;
 
 /// <summary>
 /// First unit in the centre, the rest in concentric rings of 6, 12, 18... (hexagonal packing).
-/// A ring holds fewer units if its largest unit would not fit otherwise.
+/// Rings are spaced by unit size, and a ring holds fewer units if its largest unit would not fit otherwise.
 /// </summary>
 public sealed class CircularFormation(float spacing) : IFormation
 {
@@ -21,23 +21,30 @@ public sealed class CircularFormation(float spacing) : IFormation
         var positions = new Vector2[count];
         positions[0] = center;
 
-        float firstRingRadius = unitRadii[0] + spacing;
+        // The centre unit acts as ring 0: radius 0, and its own size as the largest unit.
+        var previousRing = (Radius: 0f, LargestUnit: unitRadii[0]);
         int placed = 1;
         for (int ring = 1; placed < count; ring++)
-            placed += PlaceRing(positions, placed, ring, center, firstRingRadius, unitRadii);
+        {
+            var (ringRadius, largestUnit, unitsPlaced) = PlaceRing(positions, placed, ring, center, previousRing, unitRadii);
+            previousRing = (ringRadius, largestUnit);
+            placed += unitsPlaced;
+        }
 
         return positions;
     }
 
-    /// <summary>Places the next ring of units starting at <paramref name="firstIndex"/>; returns how many it placed.</summary>
-    private int PlaceRing(Vector2[] positions, int firstIndex, int ring, Vector2 center, float firstRingRadius, IReadOnlyList<float> radii)
+    /// <summary>
+    /// Places the next ring of units starting at <paramref name="firstIndex"/>, far enough out that
+    /// its largest unit clears the previous ring's largest unit by <c>spacing</c>.
+    /// </summary>
+    private (float RingRadius, float LargestUnit, int UnitsPlaced) PlaceRing(
+        Vector2[] positions, int firstIndex, int ring, Vector2 center,
+        (float Radius, float LargestUnit) previousRing, IReadOnlyList<float> radii)
     {
         int candidates = Math.Min(ring * UnitsPerRingStep, radii.Count - firstIndex);
         float largestRadius = MaxRadius(radii, firstIndex, candidates);
-
-        float ringRadius = firstRingRadius + (ring - 1) * spacing;
-        if (largestRadius > 0)
-            ringRadius += largestRadius;
+        float ringRadius = previousRing.Radius + previousRing.LargestUnit + spacing + largestRadius;
 
         float angleStep = AngleStep(candidates, largestRadius, ringRadius);
         int unitsInRing = Math.Max(1, Math.Min(candidates, (int)(FullCircle / angleStep)));
@@ -48,7 +55,7 @@ public sealed class CircularFormation(float spacing) : IFormation
             positions[firstIndex + i] = center + new Vector2(MathF.Cos(angle) * ringRadius, MathF.Sin(angle) * ringRadius);
         }
 
-        return unitsInRing;
+        return (ringRadius, largestRadius, unitsInRing);
     }
 
     /// <summary>Even spacing around the ring, widened if neighbours of this size would overlap.</summary>

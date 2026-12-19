@@ -45,7 +45,7 @@ public class FormationLayoutTests
         AssertNoOverlap(new CircularFormation(20f).Calculate(Center, radii), 8f);
     }
 
-    [Fact(Skip = "Known bug: rings are only `spacing` apart, so units with radius > spacing/2 overlap the next ring")]
+    [Fact]
     public void CircularFormation_SlotsDoNotOverlap_ForLargeUnits()
     {
         var radii = Enumerable.Repeat(14f, 50).ToArray();
