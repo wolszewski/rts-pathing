@@ -29,11 +29,17 @@ public sealed class WorldRenderer
         VisibleUnits = DrawUnits(view, units);
     }
 
-    private static WorldRect VisibleArea(Camera2D camera) => WorldRect.Enclosing(
-        Raylib.GetScreenToWorld2D(new Vector2(0, 0), camera),
-        Raylib.GetScreenToWorld2D(new Vector2(GameConfig.ScreenW, 0), camera),
-        Raylib.GetScreenToWorld2D(new Vector2(0, GameConfig.ScreenH), camera),
-        Raylib.GetScreenToWorld2D(new Vector2(GameConfig.ScreenW, GameConfig.ScreenH), camera));
+    private static WorldRect VisibleArea(Camera2D camera)
+    {
+        // Current size, not the initial one: the window can be resized.
+        int width = Raylib.GetScreenWidth();
+        int height = Raylib.GetScreenHeight();
+        return WorldRect.Enclosing(
+            Raylib.GetScreenToWorld2D(new Vector2(0, 0), camera),
+            Raylib.GetScreenToWorld2D(new Vector2(width, 0), camera),
+            Raylib.GetScreenToWorld2D(new Vector2(0, height), camera),
+            Raylib.GetScreenToWorld2D(new Vector2(width, height), camera));
+    }
 
     private static void DrawGrid(WorldRect view, int halfCells, int cellSize)
     {

@@ -18,7 +18,7 @@ public sealed class CameraController
     private Camera2D _camera = new()
     {
         Target = Vector2.Zero,
-        Offset = new Vector2(GameConfig.ScreenW / 2f, GameConfig.ScreenH / 2f),
+        Offset = ScreenCenter(GameConfig.InitialScreenW, GameConfig.InitialScreenH),
         Rotation = 0f,
         Zoom = DefaultZoom,
     };
@@ -29,6 +29,8 @@ public sealed class CameraController
 
     public void Update(float frameTime)
     {
+        // Keep the camera target in the middle of the window, whatever its current size.
+        _camera.Offset = ScreenCenter(Raylib.GetScreenWidth(), Raylib.GetScreenHeight());
         Pan(frameTime);
         ZoomWithKeys(frameTime);
         if (Raylib.IsKeyPressed(KeyboardKey.R))
@@ -66,6 +68,8 @@ public sealed class CameraController
         _camera.Zoom = Math.Clamp(_camera.Zoom * factor, MinZoom, MaxZoom);
         _camera.Target += before - ScreenToWorld(mouse);
     }
+
+    private static Vector2 ScreenCenter(int width, int height) => new(width / 2f, height / 2f);
 
     private void Reset()
     {
