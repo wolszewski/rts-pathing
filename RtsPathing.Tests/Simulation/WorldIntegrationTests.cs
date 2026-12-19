@@ -26,18 +26,20 @@ public class WorldIntegrationTests
     }
 
     [Fact]
-    public void GroupSentAcrossMap_ClosesInOnDestination()
+    public void GroupSentAcrossMap_EveryUnitReachesItsSlot()
     {
+        // From the bottom-left quarter, past the central block and corridor walls, to open ground.
         var group = SelectArea(new WorldRect(-2000, -2000, 0, 0));
-        var destination = new Vector2(1500, 1500);
         Assert.NotEmpty(group);
-        double MeanDistance() => group.Average(u => Vector2.Distance(u.Pos, destination));
-        double initial = MeanDistance();
 
-        _move.Execute(group, destination);
-        TestHelpers.RunFor(_world, 40f);
+        _move.Execute(group, new Vector2(1000, 1600));
+        TestHelpers.RunFor(_world, 55f);
 
-        Assert.True(MeanDistance() < initial * 0.5, $"Mean distance went from {initial:0} to {MeanDistance():0}");
+        Assert.All(group, u =>
+        {
+            Assert.False(u.HasTarget, $"Unit at {u.Pos} is still moving");
+            Assert.True(Vector2.Distance(u.Pos, u.Target) <= GameConfig.ArriveDist * 2.5f, $"Unit stopped {Vector2.Distance(u.Pos, u.Target):0} from its slot");
+        });
     }
 
     [Fact]
