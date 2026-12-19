@@ -17,6 +17,7 @@ public sealed class Game
     private readonly WorldRenderer _worldRenderer = new();
     private readonly FixedTimestep _timestep = new(GameConfig.TickDt, GameConfig.MaxTicksPerFrame);
     private readonly UnitCommandController _unitCommands;
+    private readonly GameSpeed _speed = new();
 
     public Game(World world)
     {
@@ -43,10 +44,11 @@ public sealed class Game
             double frameTime = now - previousTime;
             previousTime = now;
 
-            _camera.Update((float)frameTime);
+            _camera.Update((float)frameTime); // real time: panning speed doesn't follow game speed
             _unitCommands.Update();
+            HandleSpeedKeys();
 
-            int ticks = _timestep.Advance(frameTime);
+            int ticks = _timestep.Advance(frameTime * _speed.Multiplier);
             for (int i = 0; i < ticks; i++)
                 _world.Step(_timestep.TickDt);
 
@@ -54,6 +56,15 @@ public sealed class Game
         }
 
         Raylib.CloseWindow();
+    }
+
+    /// <summary>+ / - change the game speed (main keyboard or numpad).</summary>
+    private void HandleSpeedKeys()
+    {
+        if (Raylib.IsKeyPressed(KeyboardKey.Equal) || Raylib.IsKeyPressed(KeyboardKey.KpAdd))
+            _speed.Faster();
+        if (Raylib.IsKeyPressed(KeyboardKey.Minus) || Raylib.IsKeyPressed(KeyboardKey.KpSubtract))
+            _speed.Slower();
     }
 
     private void Render()
@@ -71,7 +82,7 @@ public sealed class Game
             HudRenderer.DrawSelectionBox(start, end);
         }
 
-        HudRenderer.DrawOverlay(_camera.Camera.Zoom, _world.TickCount, _world.Units.Count,
+        HudRenderer.DrawOverlay(_camera.Camera.Zoom, _speed.Multiplier, _world.TickCount, _world.Units.Count,
             _worldRenderer.VisibleUnits, _worldRenderer.VisibleObstacles);
 
         Raylib.EndDrawing();
