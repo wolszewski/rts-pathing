@@ -112,6 +112,19 @@ public class AStarPathfinderTests
     }
 
     [Fact]
+    public void StartInsideWallBand_IsMovedOutOnItsOwnSideOfTheWall()
+    {
+        // Unit stands 15 units above a long wall, inside its blocked band.
+        _pathfinder.UpdateObstacles([new Segment(new Vector2(-400, 0), new Vector2(400, 0))]);
+        var start = new Vector2(0, 15);
+        var goal = new Vector2(0, 300);
+
+        var path = _pathfinder.FindPath(start, goal)!;
+
+        Assert.All(path, p => Assert.True(p.Y >= 0, $"Path crosses to the other side of the wall at {p}"));
+    }
+
+    [Fact]
     public void StartDeepInsideBlockedArea_ReturnsDirectPath()
     {
         _grid.MarkRectangleAsBlocked(new Vector2(-450, -450), new Vector2(-50, -50)); // cells 1..9

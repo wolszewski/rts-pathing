@@ -32,6 +32,7 @@ public class AStarPathfinder : IPathfinder
 
     private readonly PathfindingGrid _grid;
     private readonly PathSmoother _smoother;
+    private Segment[] _obstacles = [];
 
     // Search buffers, reused between calls to avoid allocations.
     private readonly PriorityQueue<GridCell, float> _open = new();
@@ -53,11 +54,11 @@ public class AStarPathfinder : IPathfinder
         if (startCell == goalCell)
             return DirectPath(start, goal);
 
-        if (!TryGetWalkableNear(startCell, out startCell))
+        if (!TryGetWalkableNear(startCell, start, out startCell))
             return DirectPath(start, goal);
 
         // A goal deep inside a wall can't be snapped; searching towards it still finds the closest approach.
-        if (TryGetWalkableNear(goalCell, out var walkableGoal))
+        if (TryGetWalkableNear(goalCell, goal, out var walkableGoal))
             goalCell = walkableGoal;
 
         var reached = Search(startCell, goalCell);
@@ -75,8 +76,9 @@ public class AStarPathfinder : IPathfinder
 
     public void UpdateObstacles(IEnumerable<Segment> obstacles)
     {
+        _obstacles = obstacles.ToArray();
         _grid.ClearAllBlocked();
-        foreach (var obstacle in obstacles)
+        foreach (var obstacle in _obstacles)
             _grid.MarkLineAsBlocked(obstacle.A, obstacle.B, ObstacleThickness);
     }
 
@@ -152,10 +154,12 @@ public class AStarPathfinder : IPathfinder
     }
 
     /// <summary>
-    /// Returns the cell itself if walkable, otherwise the closest walkable cell within
-    /// <see cref="BlockedEndpointSearchRadius"/> rings around it.
+    /// Returns the cell itself if walkable. Otherwise, the walkable cell within
+    /// <see cref="BlockedEndpointSearchRadius"/> rings that is closest to <paramref name="worldPos"/>
+    /// and reachable from it in a straight line, so a unit standing next to a wall is never
+    /// moved to the wall's far side.
     /// </summary>
-    private bool TryGetWalkableNear(GridCell cell, out GridCell walkable)
+    private bool TryGetWalkableNear(GridCell cell, Vector2 worldPos, out GridCell walkable)
     {
         walkable = cell;
         if (_grid.IsWalkable(cell))
@@ -163,34 +167,31 @@ public class AStarPathfinder : IPathfinder
 
         for (int radius = 1; radius <= BlockedEndpointSearchRadius; radius++)
         {
-            if (TryFindClosestWalkableOnRing(cell, radius, out walkable))
+            var reachable = RingCells(cell, radius)
+                .Where(_grid.IsWalkable)
+                .OrderBy(c => Vector2.DistanceSquared(_grid.GridToWorld(c), worldPos))
+                .Where(c => !CrossesObstacle(new Segment(worldPos, _grid.GridToWorld(c))));
+
+            foreach (var candidate in reachable)
+            {
+                walkable = candidate;
                 return true;
+            }
         }
 
         return false;
     }
 
-    private bool TryFindClosestWalkableOnRing(GridCell center, int radius, out GridCell closest)
-    {
-        closest = center;
-        float bestDistance = float.MaxValue;
+    private bool CrossesObstacle(Segment line) => _obstacles.Any(line.Intersects);
 
+    /// <summary>The cells on the square ring <paramref name="radius"/> cells away from <paramref name="center"/>.</summary>
+    private static IEnumerable<GridCell> RingCells(GridCell center, int radius)
+    {
         for (int dx = -radius; dx <= radius; dx++)
         for (int dy = -radius; dy <= radius; dy++)
         {
-            bool onRing = Math.Abs(dx) == radius || Math.Abs(dy) == radius;
-            var candidate = center.Offset(dx, dy);
-            if (!onRing || !_grid.IsWalkable(candidate))
-                continue;
-
-            float distance = MathF.Sqrt(dx * dx + dy * dy);
-            if (distance < bestDistance)
-            {
-                bestDistance = distance;
-                closest = candidate;
-            }
+            if (Math.Abs(dx) == radius || Math.Abs(dy) == radius)
+                yield return center.Offset(dx, dy);
         }
-
-        return bestDistance < float.MaxValue;
     }
 }

@@ -35,6 +35,20 @@ public class SegmentTests
         TestHelpers.AssertClose(new Vector2(ex, ey), _segment.ClosestPointTo(new Vector2(px, py)));
     }
 
+    [Theory]
+    [InlineData(5, -5, 5, 5, true)]     // crosses in the middle
+    [InlineData(10, 0, 20, 5, true)]    // touches at B
+    [InlineData(5, 1, 5, 5, false)]     // stops short
+    [InlineData(2, 0, 8, 0, true)]      // collinear overlap
+    [InlineData(12, 0, 20, 0, false)]   // collinear, no overlap
+    [InlineData(0, 3, 10, 3, false)]    // parallel
+    public void Intersects(float ax, float ay, float bx, float by, bool expected)
+    {
+        var other = new Segment(new Vector2(ax, ay), new Vector2(bx, by));
+        Assert.Equal(expected, _segment.Intersects(other));
+        Assert.Equal(expected, other.Intersects(_segment));
+    }
+
     [Fact]
     public void DirectionAndNormal_ArePerpendicularUnitVectors()
     {
