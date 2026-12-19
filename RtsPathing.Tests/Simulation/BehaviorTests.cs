@@ -296,6 +296,16 @@ public class FixedTimestepTests
         Assert.Equal(3, timestep.Advance(0.030)); // 0.001 + 0.030
     }
 
+    [Fact]
+    public void Advance_AfterALongStall_RunsAtMostTheCap_AndDropsTheBacklog()
+    {
+        var timestep = new FixedTimestep(0.01f, maxTicksPerFrame: 5);
+
+        Assert.Equal(5, timestep.Advance(1.0));   // would be 100 ticks
+        Assert.Equal(0, timestep.Advance(0.0));   // the rest is not carried over
+        Assert.Equal(1, timestep.Advance(0.0101)); // and normal frames work as before
+    }
+
     [Theory]
     [InlineData(40f, 30f, 0.3f, 1f)]
     [InlineData(15f, 30f, 0.3f, 0.5f)]
