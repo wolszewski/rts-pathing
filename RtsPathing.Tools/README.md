@@ -13,6 +13,7 @@ dotnet run -c Release --project RtsPathing.Tools -- <command>
 | `paths <file>` | Runs 8000 fixed path requests over all four maps and writes the paths. |
 | `compare <expected> <actual>` | Says whether two files from the commands above are identical, and if not, where they first differ. Exit code 1 if they differ. |
 | `bench` | Times a simulation tick, a move order and formation slot assignment for several unit counts. |
+| `bench-render` | Opens a window (vsync off) and times drawing units mid-move, with their paths and target lines, at three zoom levels. |
 
 ## Checking that a change doesn't alter behaviour
 
