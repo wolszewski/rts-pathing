@@ -26,14 +26,14 @@ public static class HudRenderer
         Raylib.DrawRectangleLinesEx(rect, 1.5f, Color.Yellow);
     }
 
-    public static void DrawOverlay(float zoom, long tickCount, int totalUnits, int visibleUnits, int visibleObstacles)
+    public static void DrawOverlay(float zoom, float gameSpeed, long tickCount, int totalUnits, int visibleUnits, int visibleObstacles)
     {
         var layout = HudLayout.ForScreen(Raylib.GetScreenWidth(), Raylib.GetScreenHeight());
         string[] lines =
         [
             "WASD - pan   Q/E or wheel - zoom   R - reset view",
-            "LMB drag - select units   RMB - move selected to point",
-            $"Tick dt: {GameConfig.TickDt * 1000f:0.#} ms | Ticks: {tickCount}",
+            "LMB drag - select units   RMB - move selected to point   +/- - game speed",
+            $"Game speed: {gameSpeed:0.#}x | Tick dt: {GameConfig.TickDt * 1000f:0.#} ms | Ticks: {tickCount}",
             $"FPS: {Raylib.GetFPS()}   Zoom: {zoom:0.00}   Units: {visibleUnits}/{totalUnits}   Visible Obstacles: {visibleObstacles}",
         ];
 

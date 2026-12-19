@@ -315,3 +315,36 @@ public class FixedTimestepTests
         Assert.Equal(expected, Speed.ScaleForDistance(distance, radius, min), 5);
     }
 }
+
+public class GameSpeedTests
+{
+    [Fact]
+    public void StartsAtOneAndAHalf()
+    {
+        Assert.Equal(1.5f, new GameSpeed().Multiplier);
+    }
+
+    [Fact]
+    public void FasterAndSlower_StepThroughTheSpeeds()
+    {
+        var speed = new GameSpeed();
+
+        speed.Faster();
+        Assert.Equal(2f, speed.Multiplier);
+        speed.Slower();
+        speed.Slower();
+        Assert.Equal(1f, speed.Multiplier);
+    }
+
+    [Fact]
+    public void StopsAtTheSlowestAndFastestSpeed()
+    {
+        var speed = new GameSpeed();
+
+        for (int i = 0; i < 10; i++) speed.Faster();
+        Assert.Equal(3f, speed.Multiplier);
+
+        for (int i = 0; i < 10; i++) speed.Slower();
+        Assert.Equal(0.5f, speed.Multiplier);
+    }
+}
